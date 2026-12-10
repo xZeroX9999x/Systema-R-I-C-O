@@ -42,12 +42,15 @@ def main():
         db_conn = state.get_db_connection()
         state.init_db(db_conn)
         posiciones = state.load_positions(db_conn)
-        historico_compras = state.get_historico_compras(posiciones)
     except Exception as e:
         logger.error(f"Error al cargar estado transaccional: {e}")
         posiciones = {}
-        historico_compras = {}
         db_conn = None
+    historico_compras = state.get_historico_compras(posiciones, config.CSV_HISTORICO)
+    compra_mes = state.fecha_compra_del_mes(config.CSV_HISTORICO)
+    logger.info(f"Posiciones conocidas: {sorted(historico_compras) or 'ninguna'}")
+    if compra_mes:
+        logger.info(f"Compra del mes ya registrada el {compra_mes}: reporte solo de seguimiento.")
 
     # 3. Obtener datos de mercado
     logger.info("Obteniendo datos de mercado...")
@@ -107,7 +110,8 @@ def main():
         'resultados_acciones': resultados_acciones,
         'historico_compras': historico_compras,
         'usd_clp': usd_clp,
-        'settings': settings
+        'settings': settings,
+        'compra_mes_registrada': compra_mes
     }
     decision_result = decision.ejecutar_motor(decision_input)
     

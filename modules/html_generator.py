@@ -105,11 +105,14 @@ def generar_html(resultados: List[Dict],
         for ts in decision["trailing_stops"]:
             html += f"""<div class="alerta-roja">
                 TRAILING STOP: {ts['simbolo']}<br>
-                Caída {ts.get('distancia_max', 0)}% desde máximo 52s (${ts.get('max_52', 0)})<br>
+                Caída {ts.get('caida_desde_compra', 0)}% desde el máximo posterior a tu compra<br>
                 <small>Precio: ${ts.get('precio', 0)} | RSI: {ts.get('rsi', '')}</small>
             </div>"""
 
     # --- Asignación del mes ---
+    if decision.get("mensaje"):
+        html += f'<div class="alerta-amarilla">{decision["mensaje"].strip()}</div>'
+
     html += '<div class="resumen"><h3>Asignación del Mes</h3><table>'
     html += '<tr><th>Destino</th><th>Tipo</th><th>Monto CLP</th></tr>'
 

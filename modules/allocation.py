@@ -4,7 +4,6 @@
 
 import numpy as np
 import logging
-from modules.config import APORTE_ACCIONES_MENSUAL
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +50,5 @@ def calcular_monto_vol_target(precio: float, vol_anual_pct: float,
     # Convertir a CLP
     monto_clp = cantidad_usd * precio
     
-    # Ajustar a límites operativos
-    monto_clp = max(5000, min(monto_clp, 15000))
-    
-    return monto_clp
+    # Nunca más que el capital disponible; los topes por posición los aplica decision.py
+    return float(max(0.0, min(monto_clp, capital)))

@@ -244,7 +244,7 @@ def analizar_etf(simbolo: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-def analizar_accion(simbolo: str, historico_compras: Optional[Dict[str, float]] = None) -> Optional[Dict[str, Any]]:
+def analizar_accion(simbolo: str, historico_compras: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
     """Acción individual: SÍ aplica RSI + momentum filter + trailing stop."""
     try:
         ticker = yf.Ticker(simbolo)
@@ -326,17 +326,27 @@ def analizar_accion(simbolo: str, historico_compras: Optional[Dict[str, float]] 
                     }
                     break
 
-        # Trailing stop usando historico de compras de DB
+        # Trailing stop: solo aplica a posiciones abiertas. Una acción que no se tiene
+        # no puede "saltar el stop"; su caída ya la filtran MA200 y momentum 3m.
         trailing_stop = False
-        if historico_compras and simbolo in historico_compras:
-            precio_compra = historico_compras[simbolo]
-            dias_desde_compra = min(126, len(precios))
-            precios_desde_compra = precios[-dias_desde_compra:]
+        caida_desde_max_compra = 0.0
+        compra = (historico_compras or {}).get(simbolo)
+        if compra:
+            fecha_compra = compra.get('fecha_compra') if isinstance(compra, dict) else None
+            precios_desde_compra = precios[-min(126, len(precios)):]
+            if fecha_compra:
+                try:
+                    fc = pd.Timestamp(fecha_compra)
+                    idx = hist.index.tz_localize(None) if hist.index.tz is not None else hist.index
+                    mask = np.asarray(idx.normalize() >= fc)
+                    if mask.any():
+                        precios_desde_compra = precios[mask]
+                except Exception as e:
+                    logger.warning(f"{simbolo}: fecha de compra inválida '{fecha_compra}': {e}")
             max_desde_compra = float(np.max(precios_desde_compra))
-            caida_desde_max_compra = ((max_desde_compra - precio_actual) / max_desde_compra) * 100
+            if max_desde_compra > 0:
+                caida_desde_max_compra = round(((max_desde_compra - precio_actual) / max_desde_compra) * 100, 2)
             trailing_stop = caida_desde_max_compra >= ACCION_TRAILING_STOP_PCT
-        else:
-            trailing_stop = dist_max >= ACCION_TRAILING_STOP_PCT
 
         senal = "COMPRAR"
         razon = ""
@@ -360,7 +370,7 @@ def analizar_accion(simbolo: str, historico_compras: Optional[Dict[str, float]] 
 
         if trailing_stop:
             senal = "TRAILING STOP"
-            razon = f"Caída de {dist_max}% desde máximo 52s"
+            razon = f"Caída de {caida_desde_max_compra}% desde el máximo posterior a la compra"
 
         return {
             "simbolo": simbolo,
@@ -387,6 +397,7 @@ def analizar_accion(simbolo: str, historico_compras: Optional[Dict[str, float]] 
             "circuit_breaker": False,
             "alerta_venta": alerta_venta,
             "trailing_stop": trailing_stop,
+            "caida_desde_compra": caida_desde_max_compra,
         }
     except Exception as e:
         logger.error(f"ERROR analizando acción {simbolo}: {e}")
