@@ -59,13 +59,20 @@ jobs:
           codigo=${PIPESTATUS[0]}
           grep -E '^(ETF elegido|Acción:|Régimen|Alertas|Benchmark|Reserva|Despliegue de reserva|Excluidas)' bot.txt | anotar notice bot 8
           grep -E 'Backtest:|ERROR|CRITICAL' bot.txt | anotar warning bot 12
-          grep -E 'Detalle backtest:' bot.txt | anotar notice backtest 10
-          grep -E ' - WARNING - ' bot.txt | anotar warning avisos-bot 15
-          grep -E 'modules.backtest - ' bot.txt | anotar notice log-backtest 10
           if [ "$codigo" -ne 0 ]; then
             echo "::error title=bot::rico_bot.py terminó con código $codigo"
           fi
           exit "$codigo"
+
+      # Paso propio: GitHub admite ~10 anotaciones de cada nivel por paso
+      - name: Detalle del backtest y avisos del bot
+        if: always()
+        shell: bash
+        run: |
+          source .github/scripts/anotar.sh
+          [ -f bot.txt ] || exit 0
+          grep -E 'Detalle backtest:' bot.txt | anotar notice backtest 10
+          grep -E ' - WARNING - ' bot.txt | anotar warning avisos-bot 10
 
       - name: Revisión de stops en modo prueba
         if: always()
