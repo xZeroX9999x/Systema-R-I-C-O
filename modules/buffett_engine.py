@@ -15,6 +15,47 @@ from modules.config import (
 
 logger = logging.getLogger(__name__)
 
+class _MetricaFaltante(Exception):
+    def __init__(self, nombre: str, df: pd.DataFrame):
+        super().__init__(nombre)
+        self.nombre = nombre
+        self.df = df
+
+
+def _norm(nombre: Any) -> str:
+    return str(nombre).lower().replace(' ', '').replace('-', '').replace('_', '')
+
+
+def _fila(df: pd.DataFrame, *nombres: str) -> Optional[pd.Series]:
+    """Busca una fila por nombre normalizado, probando los nombres en orden."""
+    indice = {}
+    for original in df.index:
+        indice.setdefault(_norm(original), original)
+    for nombre in nombres:
+        clave = indice.get(_norm(nombre))
+        if clave is not None:
+            fila = df.loc[clave]
+            if isinstance(fila, pd.DataFrame):  # índice duplicado
+                fila = fila.iloc[0]
+            return fila
+    return None
+
+
+def _ultimo(serie: Optional[pd.Series]) -> Optional[float]:
+    """Primer valor no-NaN en el orden de columnas (más reciente primero)."""
+    if serie is None:
+        return None
+    validos = serie.dropna()
+    return validos.iloc[0] if len(validos) else None
+
+
+def _requerida(df: pd.DataFrame, *nombres: str) -> float:
+    valor = _ultimo(_fila(df, *nombres))
+    if valor is None:
+        raise _MetricaFaltante(nombres[0], df)
+    return valor
+
+
 def analizar_filosofia_buffett(simbolo: str) -> Optional[Dict[str, Any]]:
     """
     Escanea un activo bajo los criterios cuantitativos rigurosos de Warren Buffett.
@@ -35,34 +76,38 @@ def analizar_filosofia_buffett(simbolo: str) -> Optional[Dict[str, Any]]:
         # Extraer variables clave del último año con manejo robusto de nombres de filas
         try:
             # Soporte para variaciones de nombres en el índice de yfinance
-            revenue = financials.loc['Total Revenue'].iloc[0]
-            net_income = financials.loc['Net Income'].iloc[0]
-            operating_income = financials.loc['Operating Income'].iloc[0]
-            gross_profit = financials.loc['Gross Profit'].iloc[0]
-            
-            equity = balance_sheet.loc['Stockholders Equity'].iloc[0]
-            # 'Total Debt' ya incluye largo plazo y papel comercial: sumarlos lo contaba dos veces
-            def _bs(key: str) -> float:
-                if key in balance_sheet.index:
-                    v = balance_sheet.loc[key].iloc[0]
-                    return 0.0 if pd.isna(v) else float(v)
-                return 0.0
+            revenue = _requerida(financials, 'Total Revenue', 'Operating Revenue')
+            net_income = _requerida(financials, 'Net Income', 'Net Income Common Stockholders')
+            operating_income = _requerida(financials, 'Operating Income')
+            gross_profit = _requerida(financials, 'Gross Profit')
 
-            if 'Total Debt' in balance_sheet.index and not pd.isna(balance_sheet.loc['Total Debt'].iloc[0]):
-                total_debt = _bs('Total Debt')
+            equity = _requerida(balance_sheet, 'Stockholders Equity', 'Common Stock Equity',
+                                'Total Equity Gross Minority Interest')
+            # 'Total Debt' ya incluye largo plazo y papel comercial: sumarlos lo contaba dos veces
+            def _bs(*keys: str) -> float:
+                v = _ultimo(_fila(balance_sheet, *keys))
+                return 0.0 if v is None else float(v)
+
+            deuda_total = _ultimo(_fila(balance_sheet, 'Total Debt'))
+            if deuda_total is not None:
+                total_debt = float(deuda_total)
             else:
                 total_debt = _bs('Long Term Debt') + _bs('Current Debt') + _bs('Commercial Paper')
             caja = _bs('Cash Cash Equivalents And Short Term Investments') or _bs('Cash And Cash Equivalents')
-                    
-            free_cash_flow = cashflow.loc['Free Cash Flow'].iloc[0] if 'Free Cash Flow' in cashflow.index else None
+
+            free_cash_flow = _ultimo(_fila(cashflow, 'Free Cash Flow'))
             if free_cash_flow is None:
                 # Proxy alternativo de Owner Earnings si no viene la fila explícita
-                operating_cash = cashflow.loc['Operating Cash Flow'].iloc[0]
-                capex = abs(cashflow.loc['Capital Expenditure'].iloc[0]) if 'Capital Expenditure' in cashflow.index else 0.0
+                operating_cash = _requerida(cashflow, 'Operating Cash Flow',
+                                            'Cash Flow From Continuing Operating Activities')
+                capex_v = _ultimo(_fila(cashflow, 'Capital Expenditure'))
+                capex = abs(capex_v) if capex_v is not None else 0.0
                 free_cash_flow = operating_cash - capex
-                
-        except KeyError as ke:
-            logger.warning(f"Filtro Buffett: {simbolo} carece de la métrica contable esencial {ke}. Saltando.")
+
+        except _MetricaFaltante as mf:
+            filas = [str(i) for i in mf.df.index[:8]]
+            logger.warning(f"Filtro Buffett: {simbolo} carece de la métrica contable esencial "
+                           f"'{mf.nombre}'. Filas disponibles: {filas}. Saltando.")
             return None
 
         # 2. CALCULAR LOS RATIOS FINANCIEROS DE BUFFETT
@@ -76,8 +121,9 @@ def analizar_filosofia_buffett(simbolo: str) -> Optional[Dict[str, Any]]:
         anos_pago_deuda = round(total_debt / net_income, 2) if net_income > 0 else 999.0
 
         # Historial de estabilidad: Verificar que las ganancias netas no sean erráticas
-        historico_net_income = financials.loc['Net Income'].values
-        ganancias_estables = all(x > 0 for x in historico_net_income if not np.isnan(x))
+        serie_ni = _fila(financials, 'Net Income', 'Net Income Common Stockholders')
+        historico_net_income = serie_ni.dropna().values
+        ganancias_estables = all(x > 0 for x in historico_net_income)
 
         # 3. EVALUACIÓN PASA/NO PASA (Puntuación Cuantitativa de Moat)
         puntos_score = 0
