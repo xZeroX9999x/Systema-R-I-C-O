@@ -27,11 +27,26 @@ class _DatosSinteticos:
 
 def test_validar_senales_con_datos_sinteticos(monkeypatch):
     monkeypatch.setattr(backtest.vbt.YFData, "download", lambda *a, **k: _DatosSinteticos())
+    # Umbrales laxos para garantizar al menos una entrada con datos sintéticos
+    monkeypatch.setattr(backtest.config, "ACCION_RSI_MAX_COMPRA", 100)
+    monkeypatch.setattr(backtest.config, "ACCION_MOMENTUM_MIN_3M", -100)
+    monkeypatch.setattr(backtest.config, "ACCION_VOLUMEN_MIN_RATIO", 0)
     res = backtest.validar_senales([], [], 0.0015)
     for clave in ("sharpe", "total_return", "benchmark_return", "reglas"):
         assert clave in res
     assert isinstance(res["reglas"], str)
     assert isinstance(res["sharpe"], float)
+    # Si algún ticker cae en el except, detailed queda vacío o incompleto
+    assert res["detailed"], "detailed vacío: el backtest falló en todos los tickers"
+    assert set(res["detailed"]) == set(backtest.config.ACCIONES_TACTICAS)
+    for ticker, m in res["detailed"].items():
+        for clave in ("sharpe", "max_drawdown", "win_rate", "profit_factor",
+                      "total_return", "operaciones"):
+            assert clave in m, f"{ticker}: falta {clave}"
+            assert np.isfinite(m[clave]), f"{ticker}: {clave} no finito"
+        assert m["operaciones"] >= 1
+        assert 0.0 <= m["win_rate"] <= 1.0
+        assert m["profit_factor"] <= backtest.PROFIT_FACTOR_MAX
 
 
 def test_validar_senales_sin_datos_devuelve_resultado_vacio(monkeypatch):

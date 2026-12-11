@@ -11,6 +11,25 @@ from modules import config
 logger = logging.getLogger(__name__)
 
 
+# Tope del profit factor (sin pérdidas el valor real es infinito)
+PROFIT_FACTOR_MAX = 10.0
+
+
+def _finito(valor, tope: float = None) -> float:
+    """Convierte a float finito: NaN -> 0.0; infinito -> tope (o 0.0 si no hay tope)."""
+    try:
+        v = float(valor)
+    except (TypeError, ValueError):
+        return 0.0
+    if np.isnan(v):
+        return 0.0
+    if np.isinf(v):
+        return tope if (tope is not None and v > 0) else 0.0
+    if tope is not None:
+        v = min(v, tope)
+    return v
+
+
 def _resultado_vacio() -> Dict[str, Any]:
     return {
         "sharpe": 0.0,
@@ -94,12 +113,14 @@ def validar_senales(resultados_etfs: List[Dict],
                 freq="1D"
             )
 
+            # Las métricas de operaciones viven en pf.trades; las de cartera en pf
             results[ticker] = {
-                "sharpe": float(np.nan_to_num(pf.sharpe_ratio())),
-                "max_drawdown": float(np.nan_to_num(pf.max_drawdown())),
-                "win_rate": float(np.nan_to_num(pf.win_rate())),
-                "profit_factor": float(np.nan_to_num(pf.profit_factor())),
-                "total_return": float(np.nan_to_num(pf.total_return()))
+                "sharpe": _finito(pf.sharpe_ratio()),
+                "max_drawdown": _finito(pf.max_drawdown()),
+                "win_rate": _finito(pf.trades.win_rate()),
+                "profit_factor": _finito(pf.trades.profit_factor(), tope=PROFIT_FACTOR_MAX),
+                "total_return": _finito(pf.total_return()),
+                "operaciones": int(pf.trades.count()),
             }
             benchmarks.append(float(close.iloc[-1] / close.iloc[0] - 1))
         except Exception as e:
