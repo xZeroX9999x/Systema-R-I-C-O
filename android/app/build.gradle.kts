@@ -17,7 +17,7 @@ kotlin {
 
 android {
     namespace = "cl.rico.app"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "cl.rico.app"
