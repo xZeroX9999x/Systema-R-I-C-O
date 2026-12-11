@@ -19,6 +19,29 @@ def test_rsi_serie_alterna_cerca_de_50():
     assert technical.calcular_rsi(precios, 14) == pytest.approx(50.0, abs=5.0)
 
 
+@pytest.mark.parametrize("semilla", [1, 7])
+def test_rsi_wilder_serie_igual_a_calcular_rsi(semilla):
+    rng = np.random.RandomState(semilla)
+    precios = 100 + np.cumsum(rng.normal(0, 1.5, 120))
+    serie = technical.rsi_wilder_serie(precios, 14)
+    assert len(serie) == len(precios)
+    assert np.isnan(serie[:14]).all()
+    for i in (14, 15, 16, 30, 59, 100, 119):
+        assert serie[i] == technical.calcular_rsi(precios[:i + 1], 14)
+
+
+def test_rsi_wilder_serie_solo_creciente_es_100():
+    precios = np.arange(1.0, 60.0)
+    serie = technical.rsi_wilder_serie(precios, 14)
+    assert np.isnan(serie[:14]).all()
+    assert (serie[14:] == 100.0).all()
+    assert serie[40] == technical.calcular_rsi(precios[:41], 14)
+
+
+def test_rsi_wilder_serie_pocos_datos_todo_nan():
+    assert np.isnan(technical.rsi_wilder_serie(np.array([1.0, 2.0, 3.0]), 14)).all()
+
+
 def test_rsi_con_pocos_datos_es_neutro():
     assert technical.calcular_rsi(np.array([1.0, 2.0, 3.0]), 14) == 50.0
 

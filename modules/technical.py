@@ -39,6 +39,34 @@ def calcular_rsi(precios: np.ndarray, periodo: int = 14) -> float:
     return round(100 - (100 / (1 + rs)), 2)
 
 
+def rsi_wilder_serie(precios: np.ndarray, periodo: int = 14) -> np.ndarray:
+    """Serie de RSI Wilder en O(n): en cada i >= periodo equivale a calcular_rsi(precios[:i+1]).
+
+    NaN en los índices < periodo (calcular_rsi devolvería 50.0 por falta de datos).
+    Mismo redondeo a 2 decimales y avg_loss == 0 -> 100.0, por lo que la igualdad es exacta.
+    """
+    precios = np.asarray(precios, dtype=float)
+    n = len(precios)
+    salida = np.full(n, np.nan)
+    if n < periodo + 1:
+        return salida
+    deltas = np.diff(precios)
+    ganancia = np.where(deltas > 0, deltas, 0)
+    perdida = np.where(deltas < 0, -deltas, 0)
+    avg_gain = np.mean(ganancia[:periodo])
+    avg_loss = np.mean(perdida[:periodo])
+    for i in range(periodo, n):
+        if i > periodo:
+            avg_gain = (avg_gain * (periodo - 1) + ganancia[i - 1]) / periodo
+            avg_loss = (avg_loss * (periodo - 1) + perdida[i - 1]) / periodo
+        if avg_loss == 0:
+            salida[i] = 100.0
+        else:
+            rs = avg_gain / avg_loss
+            salida[i] = round(100 - (100 / (1 + rs)), 2)
+    return salida
+
+
 def _indice_fechas(precios_diarios: np.ndarray, fechas=None) -> pd.DatetimeIndex:
     """Índice de fechas reales (sin tz) o, si no se pasa, uno sintético de días hábiles."""
     if fechas is not None and len(fechas) == len(precios_diarios):

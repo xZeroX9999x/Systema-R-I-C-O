@@ -4,9 +4,11 @@
 
 import vectorbt as vbt
 import numpy as np
+import pandas as pd
 import logging
 from typing import Dict, List, Any
 from modules import config
+from modules.technical import rsi_wilder_serie
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +48,7 @@ def _resultado_vacio() -> Dict[str, Any]:
 def _describir_reglas() -> str:
     rsi_venta = config.ACCION_VENTA_FASES["FASE_1"]["rsi"]
     return (
-        f"Entrada: RSI14 ≤ {config.ACCION_RSI_MAX_COMPRA}, precio > MA200, "
+        f"Entrada: RSI14 (Wilder) ≤ {config.ACCION_RSI_MAX_COMPRA}, precio > MA200, "
         f"momentum 3m ≥ {config.ACCION_MOMENTUM_MIN_3M}%, "
         f"volumen ≥ {config.ACCION_VOLUMEN_MIN_RATIO}x media 20d. "
         f"Salida: RSI14 ≥ {rsi_venta} o trailing stop {config.ACCION_TRAILING_STOP_PCT}%. "
@@ -82,15 +84,19 @@ def validar_senales(resultados_etfs: List[Dict],
             continue
 
         try:
-            rsi = vbt.RSI.run(close, 14, ewm=True).rsi
-            ma200 = close.rolling(200).mean()
-            momentum = close.pct_change(63) * 100
+            # RSI Wilder idéntico al del bot en vivo (technical.calcular_rsi)
+            rsi = pd.Series(rsi_wilder_serie(close.values, 14), index=close.index)
+            # Misma definición que technical (calcular_ma / calcular_momentum 3m = 63 días),
+            # incluido el redondeo a 2 decimales
+            ma200 = close.rolling(200).mean().round(2)
+            momentum = (close.pct_change(63) * 100).round(2)
 
             entradas = (rsi <= config.ACCION_RSI_MAX_COMPRA) & (close > ma200) \
                 & (momentum >= config.ACCION_MOMENTUM_MIN_3M)
             if volumen is not None and not volumen.isna().all():
                 vol_media_previa = volumen.rolling(20).mean().shift(1)
-                ratio = volumen / vol_media_previa
+                # Igual que calcular_volumen_ratio: media de 20d que excluye el día actual
+                ratio = (volumen / vol_media_previa).round(2)
                 entradas = entradas & (ratio >= config.ACCION_VOLUMEN_MIN_RATIO)
             salidas = rsi >= rsi_venta
 
