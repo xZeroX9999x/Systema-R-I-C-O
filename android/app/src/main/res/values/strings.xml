@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">R-I-C-O</string>
+    <string name="canal_alertas">Alertas</string>
+    <string name="canal_alertas_desc">Stops y señales de venta de tus posiciones</string>
+    <string name="canal_recomendaciones">Recomendaciones</string>
+    <string name="canal_recomendaciones_desc">Recomendación de compra del mes</string>
+    <string name="canal_actualizaciones">Actualizaciones</string>
+    <string name="canal_actualizaciones_desc">Nuevas versiones de la app</string>
 </resources>
