@@ -17,7 +17,12 @@ kotlin {
 
 android {
     namespace = "cl.rico.app"
-    compileSdk = 37
+    // Compose 1.13 exige compilar contra 37.1 (minCompileMinorSdk=1).
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "cl.rico.app"
