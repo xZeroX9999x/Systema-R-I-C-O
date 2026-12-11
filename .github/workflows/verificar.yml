@@ -1,0 +1,112 @@
+name: R-I-C-O — Verificación
+
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      # Cada paso publica su resultado como anotación (legible por la API pública).
+      - name: Tests (pytest)
+        id: pytest
+        continue-on-error: false
+        shell: bash
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          source .github/scripts/anotar.sh
+          set +e
+          set -o pipefail
+          pytest -q -rf 2>&1 | tee pytest.txt
+          codigo=${PIPESTATUS[0]}
+          tail -n 1 pytest.txt | anotar notice pytest 1
+          grep -E '^(FAILED|ERROR)' pytest.txt | anotar error pytest 10
+          exit "$codigo"
+
+      - name: Bot en modo prueba (datos reales)
+        if: always()
+        continue-on-error: false
+        shell: bash
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          RICO_DRY_RUN: '1'
+        run: |
+          source .github/scripts/anotar.sh
+          set +e
+          set -o pipefail
+          python rico_bot.py 2>&1 | tee bot.txt
+          codigo=${PIPESTATUS[0]}
+          grep -E '^(ETF elegido|Acción:|Régimen|Alertas|Benchmark|Reserva|Despliegue de reserva|Excluidas)' bot.txt | anotar notice bot 8
+          grep -E 'Backtest:|ERROR|CRITICAL' bot.txt | anotar warning bot 5
+          if [ "$codigo" -ne 0 ]; then
+            echo "::error title=bot::rico_bot.py terminó con código $codigo"
+          fi
+          exit "$codigo"
+
+      - name: Revisión de stops en modo prueba
+        if: always()
+        continue-on-error: false
+        shell: bash
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          RICO_DRY_RUN: '1'
+        run: |
+          source .github/scripts/anotar.sh
+          set +e
+          set -o pipefail
+          python revisar_stops.py 2>&1 | tee stops.txt
+          codigo=${PIPESTATUS[0]}
+          anotar notice stops 6 < stops.txt
+          if [ "$codigo" -ne 0 ]; then
+            echo "::error title=stops::revisar_stops.py terminó con código $codigo"
+          fi
+          exit "$codigo"
+
+      - name: Buscador (VT, NVDA, coca cola)
+        if: always()
+        continue-on-error: false
+        shell: bash
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          source .github/scripts/anotar.sh
+          set +e
+          set -o pipefail
+          python buscador.py --primero --sin-buffett VT NVDA "coca cola" 2>&1 | tee buscador.txt
+          codigo=${PIPESTATUS[0]}
+          awk '/^Ticker +Tipo/ {f=1} f && NF==0 {exit} f' buscador.txt | grep -v '^-' | anotar notice buscador 6
+          if [ "$codigo" -ne 0 ]; then
+            echo "::error title=buscador::buscador.py terminó con código $codigo"
+          fi
+          exit "$codigo"
+
+      - name: Subir reportes de prueba
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reportes-prueba
+          path: |
+            reporte_prueba.html
+            alerta_stops_prueba.html
+          if-no-files-found: ignore

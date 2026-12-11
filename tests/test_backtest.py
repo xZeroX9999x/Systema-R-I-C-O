@@ -1,0 +1,46 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+vbt = pytest.importorskip("vectorbt")
+
+from modules import backtest  # noqa: E402
+
+
+class _DatosSinteticos:
+    """Imita el objeto que devuelve vbt.YFData.download: solo se usa .get('Close'/'Volume')."""
+
+    def __init__(self):
+        n = 1260
+        t = np.arange(n)
+        rng = np.random.default_rng(3)
+        cierre = 100 + 0.08 * t + 15 * np.sin(t / 20) + rng.normal(0, 0.8, n)
+        idx = pd.bdate_range(end="2024-06-28", periods=n)
+        self._datos = {
+            "Close": pd.Series(cierre, index=idx),
+            "Volume": pd.Series(rng.uniform(0.8e6, 1.2e6, n), index=idx),
+        }
+
+    def get(self, nombre):
+        return self._datos.get(nombre)
+
+
+def test_validar_senales_con_datos_sinteticos(monkeypatch):
+    monkeypatch.setattr(backtest.vbt.YFData, "download", lambda *a, **k: _DatosSinteticos())
+    res = backtest.validar_senales([], [], 0.0015)
+    for clave in ("sharpe", "total_return", "benchmark_return", "reglas"):
+        assert clave in res
+    assert isinstance(res["reglas"], str)
+    assert isinstance(res["sharpe"], float)
+
+
+def test_validar_senales_sin_datos_devuelve_resultado_vacio(monkeypatch):
+    def sin_red(*a, **k):
+        raise RuntimeError("sin red")
+
+    monkeypatch.setattr(backtest.vbt.YFData, "download", sin_red)
+    res = backtest.validar_senales([], [], 0.0015)
+    assert res["sharpe"] == 0.0
+    assert res["total_return"] == 0.0
+    assert res["benchmark_return"] == 0.0
+    assert res["reglas"] == ""

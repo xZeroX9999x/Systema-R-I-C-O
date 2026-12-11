@@ -10,7 +10,10 @@ from modules.config import (
     APORTE_ACCIONES_MENSUAL,
     APORTE_CASH_MENSUAL,
     ASIGNACION_ACCIONES,
-    MONTO_MINIMO_ACCION
+    MONTO_MINIMO_ACCION,
+    PRESUPUESTO_MENSUAL,
+    MAX_PESO_ACCION,
+    RESERVA_CAIDA_VT_PCT
 )
 
 logger = logging.getLogger(__name__)
@@ -22,7 +25,9 @@ def ejecutar_motor(input_data: Dict[str, Any]) -> Dict[str, Any]:
     historico_compras = input_data['historico_compras']
     usd_clp = input_data['usd_clp']
     settings = input_data['settings']
-    
+    precios = input_data.get('precios') or {}
+    saldo_previo = float(input_data.get('saldo_reserva') or 0)
+
     # 1. Validar datos de entrada
     if not resultados_etfs and not resultados_acciones:
         logger.error("No hay resultados de análisis. Abortando.")
@@ -55,6 +60,7 @@ def ejecutar_motor(input_data: Dict[str, Any]) -> Dict[str, Any]:
         "regimen":        regimen,
         "mensaje":        "",
         "resultados":     resultados_etfs + resultados_acciones,
+        "excluidas_concentracion": [],
         "backtest":       None,
         "contexto_llm":   None
     }
@@ -94,8 +100,18 @@ def ejecutar_motor(input_data: Dict[str, Any]) -> Dict[str, Any]:
         
         monto_disponible = APORTE_ACCIONES_MENSUAL
 
+        # Valor actual de la cartera (USD) para el tope de concentración
+        valor_ticker_usd = {}
+        for t, pos in historico_compras.items():
+            precio_pos = precios.get(t) or pos.get('precio_compra') or 0
+            valor_ticker_usd[t] = (pos.get('unidades') or 0) * precio_pos
+        valor_total_usd = sum(valor_ticker_usd.values())
+
         # Ajustar montos según volatilidad targeting
-        for i, accion in enumerate(comprables[:len(ASIGNACION_ACCIONES)]):
+        for accion in comprables:
+            i = len(decision["acciones"])   # prioridad real: las excluidas no ocupan puesto
+            if i >= len(ASIGNACION_ACCIONES):
+                break
             if monto_disponible < MONTO_MINIMO_ACCION:
                 break
             # Todas las posiciones se dimensionan sobre el mismo capital base, para que
@@ -110,6 +126,20 @@ def ejecutar_motor(input_data: Dict[str, Any]) -> Dict[str, Any]:
             # Limitar: tope de la posición y lo que queda del presupuesto, con un mínimo operable
             tope = min(ASIGNACION_ACCIONES[i], monto_disponible)
             monto = round(max(MONTO_MINIMO_ACCION, min(monto, tope)))
+
+            # Tope de concentración por acción (si la cartera aún está vacía no aplica)
+            if valor_total_usd > 0 and usd_clp > 0:
+                valor_actual = valor_ticker_usd.get(accion["simbolo"], 0.0)
+                peso_actual = valor_actual / valor_total_usd
+                peso_post = (valor_actual + monto / usd_clp) / (valor_total_usd + PRESUPUESTO_MENSUAL / usd_clp)
+                if peso_post > MAX_PESO_ACCION:
+                    decision["excluidas_concentracion"].append({
+                        "simbolo": accion["simbolo"],
+                        "peso_actual_pct": round(peso_actual * 100, 2),
+                        "peso_post_pct": round(peso_post * 100, 2),
+                        "tope_pct": round(MAX_PESO_ACCION * 100, 2),
+                    })
+                    continue
 
             # CORRECCIÓN: Se inyectan las llaves rsi y senal solicitadas por el módulo context.py
             decision["acciones"].append({
@@ -126,17 +156,42 @@ def ejecutar_motor(input_data: Dict[str, Any]) -> Dict[str, Any]:
             decision["reserva_cash"] += monto_disponible
             decision["mensaje"] += f" {monto_disponible:,.0f} CLP sin oportunidad táctica → reserva."
 
+    # 5b. Reserva: se despliega en VT si cae >= umbral desde su máximo de 52 semanas
+    compra_mes = input_data.get('compra_mes_registrada')
+    caida_vt = float(vt_resultado.get("distancia_max", 0) or 0) if vt_resultado else 0.0
+    despliegue_monto = 0
+    if (not compra_mes and vt_resultado and saldo_previo > 0
+            and caida_vt >= RESERVA_CAIDA_VT_PCT):
+        despliegue_monto = round(saldo_previo)
+        decision["despliegue_reserva"] = {
+            "simbolo": "VT",
+            "monto": despliegue_monto,
+            "razon": f"VT {caida_vt}% bajo su máximo de 52 semanas (umbral {RESERVA_CAIDA_VT_PCT}%)",
+        }
+    decision["reserva"] = {
+        "saldo_previo": saldo_previo,
+        "aporte_mes": 0 if compra_mes else decision["reserva_cash"],
+        "desplegado": despliegue_monto,
+        "saldo_nuevo": saldo_previo + (0 if compra_mes else decision["reserva_cash"]) - despliegue_monto,
+        "umbral_pct": RESERVA_CAIDA_VT_PCT,
+        "caida_vt_pct": caida_vt,
+    }
+
     # 6. Calcular métricas finales de control monetario
+    #    (el despliegue es dinero de la reserva, no del presupuesto mensual)
     decision["total_asignado"] = (
         decision["etf"]["monto"] +
         sum(a["monto"] for a in decision["acciones"]) +
-        decision["reserva_cash"]
+        decision["reserva_cash"] +
+        despliegue_monto
     )
-    decision["sobrante"] = (APORTE_ETF_MENSUAL + APORTE_ACCIONES_MENSUAL + APORTE_CASH_MENSUAL) - decision["total_asignado"]
+    decision["sobrante"] = (
+        (APORTE_ETF_MENSUAL + APORTE_ACCIONES_MENSUAL + APORTE_CASH_MENSUAL)
+        - (decision["total_asignado"] - despliegue_monto)
+    )
 
     # 7. El presupuesto es mensual y el bot corre cada semana: si este mes ya se
     #    registró la compra, el reporte queda solo informativo (alertas incluidas).
-    compra_mes = input_data.get('compra_mes_registrada')
     if compra_mes:
         decision["sugerencia_sin_presupuesto"] = {
             "etf": decision["etf"],

@@ -5,10 +5,6 @@ on:
     - cron: '0 14 * * 6'
   workflow_dispatch:
 
-# ✅ BLOQUE ENV GLOBAL - Compatibilidad Node20→24 (vigente hasta otoño 2026)
-env:
-  ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: true
-
 jobs:
   analizar-portafolio:
     runs-on: ubuntu-latest
@@ -59,6 +55,16 @@ jobs:
             ls -lh db/posiciones.db
           fi
 
+      - name: Instalar dependencias de prueba
+        run: pip install -r requirements-dev.txt
+
+      # Si los tests fallan, el bot no se ejecuta y el job termina en failure
+      # (GitHub avisa por correo).
+      - name: Tests
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: pytest -q
+
       - name: Ejecutar R-I-C-O Bot v5.0
         env:
           PYTHONPATH: ${{ github.workspace }}
@@ -69,6 +75,7 @@ jobs:
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           USD_CLP_FALLBACK: ${{ secrets.USD_CLP_FALLBACK }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
           COMISION: ${{ secrets.COMISION }}
           RISK_TARGET: ${{ secrets.RISK_TARGET }}

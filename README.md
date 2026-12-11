@@ -18,6 +18,8 @@ v5.0 separa la lógica y mejora con:
 - ✅ **Contexto cualitativo** con LLM (solo informativo, no decisivo)
 - ✅ **Precios ajustados** para evitar problemas con splits y dividendos
 
+**ETFs core: VT + BND.** Cada mes se compra el de mejor score de momentum (VT renta variable global, BND renta fija), lo que funciona como momentum dual acciones/bonos.
+
 ## Estructura del proyecto
 
 ## Buscador manual (fuera del bot semanal)
@@ -37,3 +39,47 @@ python buscador.py AAPL --sin-buffett               # omite el análisis Buffett
 Notas:
 - Los tickers fuera de EE. UU. llevan el sufijo de Yahoo (`.SN` Santiago, `.MX` México…).
 - El monto sugerido es hipotético: no descuenta lo ya comprado en el mes.
+
+## Registro de operaciones reales
+
+`operaciones.csv` (columnas `fecha,ticker,tipo,monto_clp,precio,usd_clp,nota`) guarda tus compras y ventas reales. Con **al menos una operación** válida, el bot usa **solo ese registro** para conocer tus posiciones (costo medio, fecha de compra, trailing stop); ignora la BD y las recomendaciones del histórico.
+
+```bash
+python operaciones.py compra NVDA 50000 --precio 120 --usd-clp 950   # registra una compra
+python operaciones.py venta NVDA --todo                              # vende toda la posición
+python operaciones.py venta NVDA 20000                               # venta parcial por monto
+python operaciones.py listar                                         # posiciones abiertas
+```
+
+Sin `--precio` ni `--usd-clp` se consultan a Yahoo Finance. También puedes **editar `operaciones.csv` directamente en GitHub** (añadiendo una fila por operación); las filas inválidas se ignoran con un aviso.
+
+## Alertas diarias de stops
+
+`revisar_stops.py` revisa cada día hábil (lunes a viernes, 21:30 UTC, workflow `rico-stops.yml`) las posiciones abiertas en acciones y envía correo **solo si hay alerta** (trailing stop o alerta de venta por RSI). Es de solo lectura. Con `RICO_DRY_RUN=1` no envía correo y guarda `alerta_stops_prueba.html`.
+
+## Reserva y tope de concentración
+
+Las constantes están en `modules/config.py`:
+
+- **Tope de concentración** (`MAX_PESO_ACCION`, 10 %): si comprar una acción dejaría su peso en la cartera por encima del tope, se excluye y la siguiente acción ocupa su lugar. Las excluidas aparecen en el reporte.
+- **Reserva** (`APORTE_CASH_MENSUAL` más los aportes de acciones sin oportunidad o en modo cautela): se acumula en `historico_decisiones.csv` (filas `RESERVA`). Si VT cae `RESERVA_CAIDA_VT_PCT` (15 %) o más desde su máximo de 52 semanas, el saldo se despliega en VT.
+
+## Comparación con solo VT
+
+El reporte compara el valor real de tu estrategia con el que tendrías si cada aporte se hubiera invertido en VT el mismo día (usa `operaciones.csv` si existe; si no, las recomendaciones del histórico). Muestra el rendimiento de ambos y la diferencia en puntos porcentuales. Es solo lectura.
+
+## Contexto con IA (opcional)
+
+El reporte puede incluir un breve contexto cualitativo por acción (titulares reales de Yahoo Finance resumidos por un LLM; solo informativo). Se activa con los secrets del repositorio:
+
+- `LLM_API_KEY`: clave del proveedor.
+- `LLM_MODEL`: nombre del modelo.
+- `LLM_BASE_URL`: endpoint compatible con OpenAI (se llama a `{LLM_BASE_URL}/chat/completions`), p. ej. DashScope para Qwen u OpenRouter.
+
+Sin estos secrets la sección **no aparece**; ante un error de red no se inventa texto.
+
+## Verificación
+
+- El workflow `verificar.yml` corre en cada push a una rama distinta de `main` (y a mano): ejecuta los tests con `pytest`, el bot en modo prueba (`RICO_DRY_RUN=1`, sin correo), la revisión de stops y el buscador, y publica el resultado de cada paso como anotaciones; los HTML de prueba se suben como artefacto `reportes-prueba`.
+- Los tests viven en `tests/` y no usan red. En local: `pip install -r requirements-dev.txt && pytest -q`.
+- `rico-bot.yml` ejecuta `pytest -q` antes del bot: si fallan, el bot no corre y el job falla.

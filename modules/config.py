@@ -68,7 +68,9 @@ def load_settings() -> Dict[str, Any]:
 # ============================================================================
 
 # Clasificación de activos del portafolio operativo habitual
-ETFS_CORE = ["VT", "ITOT"]
+# VT ya contiene ~60 % de EE. UU.; BND aporta renta fija. Con "mejor score del mes"
+# el ETF elegido funciona como momentum dual acciones/bonos.
+ETFS_CORE = ["VT", "BND"]
 ACCIONES_TACTICAS = ["NVDA", "IBIT", "CGW", "TTWO", "BBAI"]
 ALL_TICKERS = ETFS_CORE + ACCIONES_TACTICAS
 
@@ -84,6 +86,10 @@ APORTE_CASH_MENSUAL = 2500
 # dejó la 1.ª, así que la volatilidad decide el reparto dentro de APORTE_ACCIONES_MENSUAL.
 ASIGNACION_ACCIONES = [12500, 10000]
 MONTO_MINIMO_ACCION = 5000
+
+# Concentración y reserva
+MAX_PESO_ACCION = 0.10          # tope de peso por acción individual en la cartera
+RESERVA_CAIDA_VT_PCT = 15.0     # desplegar la reserva en VT si cae >= 15 % desde su máximo de 52 semanas
 
 # Parámetros ETFs (largo plazo)
 ETF_MOMENTUM_CORTO_MESES = 6
@@ -107,6 +113,7 @@ ACCION_VENTA_FASES = {
 
 # Histórico de decisiones (se versiona en git; fuente de verdad de compras previas)
 CSV_HISTORICO = "historico_decisiones.csv"
+CSV_OPERACIONES = "operaciones.csv"
 
 # Valoración Buffett (DCF de flujo de caja libre)
 BUFFETT_CRECIMIENTO = 0.05        # crecimiento anual del FCF durante la proyección
