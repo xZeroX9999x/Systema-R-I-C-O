@@ -1,0 +1,416 @@
+{
+ "version_esquema": 1,
+ "generado_en": "2026-12-11T20:21:25Z",
+ "usd_clp": 1022.05,
+ "config": {
+  "presupuesto_mensual": 50000,
+  "aporte_etf_mensual": 30000,
+  "aporte_acciones_mensual": 17500,
+  "aporte_cash_mensual": 2500,
+  "asignacion_acciones": [
+   12500,
+   10000
+  ],
+  "monto_minimo_accion": 5000,
+  "etfs_core": [
+   "VT",
+   "BND"
+  ],
+  "acciones_tacticas": [
+   "NVDA",
+   "IBIT",
+   "CGW",
+   "TTWO",
+   "BBAI"
+  ],
+  "vigilancia_buffett": [
+   "AAPL",
+   "MSFT",
+   "GOOGL",
+   "AMZN",
+   "KO",
+   "BRK-B",
+   "COST",
+   "V"
+  ],
+  "etf_momentum_corto_meses": 6,
+  "etf_momentum_largo_meses": 12,
+  "etf_pausa_rsi_mensual": 80,
+  "etf_pausa_dist_ma200_pct": 25,
+  "accion_rsi_max_compra": 60,
+  "accion_momentum_min_3m": -10,
+  "accion_volumen_min_ratio": 0.6,
+  "accion_surge_pct_semanal": 15.0,
+  "accion_surge_rsi_min": 70,
+  "accion_trailing_stop_pct": 15.0,
+  "accion_venta_fases": [
+   {
+    "fase": "FASE_1",
+    "rsi": 72,
+    "vender_pct": 25,
+    "etiqueta": "Reducir 25% — RSI caliente"
+   },
+   {
+    "fase": "FASE_2",
+    "rsi": 78,
+    "vender_pct": 35,
+    "etiqueta": "Reducir 35% — RSI sobrecalentado"
+   },
+   {
+    "fase": "FASE_3",
+    "rsi": 85,
+    "vender_pct": 50,
+    "etiqueta": "Reducir 50% — RSI extremo"
+   }
+  ],
+  "mercado_alerta_vt_rsi_semanal": 78,
+  "mercado_alerta_volatilidad": 35,
+  "mercado_alerta_dist_ma200_pct": 20,
+  "max_peso_accion": 0.1,
+  "reserva_caida_vt_pct": 15.0,
+  "risk_target": 0.02
+ },
+ "regimen": {
+  "estado": "NORMAL",
+  "pausar_acciones": false,
+  "mensaje": ""
+ },
+ "decision": {
+  "etf": {
+   "simbolo": null,
+   "monto": 0,
+   "razon": "Compra del mes ya registrada"
+  },
+  "acciones": [],
+  "reserva_cash": 0,
+  "total_asignado": 0,
+  "mensaje": "La compra de este mes ya se registró el 2026-12-05. Este reporte es solo de seguimiento: no hay nuevo aporte hasta el próximo mes.",
+  "compra_mes_registrada": null,
+  "sugerencia_sin_presupuesto": {
+   "etf": {
+    "simbolo": "BND",
+    "monto": 30000,
+    "razon": "Mejor momentum (6m: -0.46%, 12m: 0.13%)"
+   },
+   "acciones": [
+    {
+     "simbolo": "CGW",
+     "monto": 12500,
+     "rsi": 47.98,
+     "senal": "COMPRAR",
+     "razon": "Score 67.02 | RSI 47.98 | Vol 18.9%"
+    }
+   ]
+  },
+  "despliegue_reserva": null,
+  "reserva": {
+   "saldo_previo": 0.0,
+   "aporte_mes": 0,
+   "desplegado": 0,
+   "saldo_nuevo": 0.0,
+   "umbral_pct": 15.0,
+   "caida_vt_pct": 9.64
+  },
+  "excluidas_concentracion": []
+ },
+ "activos": [
+  {
+   "simbolo": "VT",
+   "tipo": "ETF",
+   "precio": 146.35,
+   "rsi": 38.28,
+   "rsi_semanal": 41.57,
+   "rsi_mensual": 60.94,
+   "momentum_6m": -5.78,
+   "momentum_12m": 4.65,
+   "ma20": 149.64,
+   "ma50": 154.18,
+   "ma200": 153.07,
+   "volatilidad": 27.12,
+   "vol_ratio": 0.69,
+   "tendencia": "BAJISTA",
+   "max_52": 161.97,
+   "distancia_max": 9.64,
+   "distancia_ma200": -4.39,
+   "surge_semanal": -2.99,
+   "score": -6.61,
+   "senal": "DCA MENSUAL",
+   "razon": "Mom 6m: -5.78% | Mom 12m: 4.65% | BAJISTA",
+   "circuit_breaker": false,
+   "alerta_venta": null,
+   "trailing_stop": false
+  },
+  {
+   "simbolo": "BND",
+   "tipo": "ETF",
+   "precio": 71.39,
+   "rsi": 62.88,
+   "rsi_semanal": 54.55,
+   "rsi_mensual": 63.69,
+   "momentum_6m": -0.46,
+   "momentum_12m": 0.13,
+   "ma20": 70.89,
+   "ma50": 70.62,
+   "ma200": 71.17,
+   "volatilidad": 4.73,
+   "vol_ratio": 0.79,
+   "tendencia": "NEUTRAL",
+   "max_52": 72.65,
+   "distancia_max": 1.73,
+   "distancia_ma200": 0.31,
+   "surge_semanal": 0.67,
+   "score": -0.22,
+   "senal": "DCA MENSUAL",
+   "razon": "Mom 6m: -0.46% | Mom 12m: 0.13% | NEUTRAL",
+   "circuit_breaker": false,
+   "alerta_venta": null,
+   "trailing_stop": false
+  },
+  {
+   "simbolo": "NVDA",
+   "tipo": "ACCION",
+   "precio": 128.02,
+   "rsi": 33.03,
+   "rsi_semanal": 31.31,
+   "rsi_mensual": 0,
+   "momentum_3m": -39.22,
+   "momentum_6m": -37.44,
+   "momentum_12m": 0.0,
+   "ma20": 145.58,
+   "ma50": null,
+   "ma200": 199.7,
+   "volatilidad": 108.77,
+   "vol_ratio": 0.55,
+   "tendencia": "BAJISTA",
+   "max_52": 238.86,
+   "distancia_max": 46.4,
+   "distancia_ma200": -35.89,
+   "surge_semanal": -7.77,
+   "score": 18.97,
+   "senal": "TRAILING STOP",
+   "razon": "Caída de 46.4% desde el máximo posterior a la compra",
+   "circuit_breaker": false,
+   "alerta_venta": null,
+   "trailing_stop": true,
+   "caida_desde_compra": 46.4
+  },
+  {
+   "simbolo": "IBIT",
+   "tipo": "ACCION",
+   "precio": 26.27,
+   "rsi": 23.46,
+   "rsi_semanal": 25.7,
+   "rsi_mensual": 0,
+   "momentum_3m": -41.28,
+   "momentum_6m": -27.11,
+   "momentum_12m": 0.0,
+   "ma20": 32.24,
+   "ma50": null,
+   "ma200": 40.34,
+   "volatilidad": 60.85,
+   "vol_ratio": 0.5,
+   "tendencia": "BAJISTA",
+   "max_52": 55.44,
+   "distancia_max": 52.62,
+   "distancia_ma200": -34.88,
+   "surge_semanal": -4.65,
+   "score": 28.54,
+   "senal": "PRECAUCION",
+   "razon": "Momentum 3m negativo (-41.28%) — no atrapar cuchillo",
+   "circuit_breaker": false,
+   "alerta_venta": null,
+   "trailing_stop": false,
+   "caida_desde_compra": 0.0
+  },
+  {
+   "simbolo": "CGW",
+   "tipo": "ACCION",
+   "precio": 64.79,
+   "rsi": 47.98,
+   "rsi_semanal": 51.12,
+   "rsi_mensual": 0,
+   "momentum_3m": 2.48,
+   "momentum_6m": 2.95,
+   "momentum_12m": 0.0,
+   "ma20": 65.02,
+   "ma50": null,
+   "ma200": 64.45,
+   "volatilidad": 18.9,
+   "vol_ratio": 1.57,
+   "tendencia": "NEUTRAL",
+   "max_52": 68.86,
+   "distancia_max": 5.91,
+   "distancia_ma200": 0.53,
+   "surge_semanal": -2.43,
+   "score": 67.02,
+   "senal": "COMPRAR",
+   "razon": "",
+   "circuit_breaker": false,
+   "alerta_venta": null,
+   "trailing_stop": false,
+   "caida_desde_compra": 2.95
+  },
+  {
+   "simbolo": "TTWO",
+   "tipo": "ACCION",
+   "precio": 231.2,
+   "rsi": 54.54,
+   "rsi_semanal": 53.85,
+   "rsi_mensual": 0,
+   "momentum_3m": 3.72,
+   "momentum_6m": 9.19,
+   "momentum_12m": 0.0,
+   "ma20": 225.74,
+   "ma50": null,
+   "ma200": 220.54,
+   "volatilidad": 57.2,
+   "vol_ratio": 0.26,
+   "tendencia": "ALCISTA",
+   "max_52": 258.41,
+   "distancia_max": 10.53,
+   "distancia_ma200": 4.83,
+   "surge_semanal": -0.51,
+   "score": 37.46,
+   "senal": "SENAL DEBIL",
+   "razon": "Volumen seco (ratio 0.26)",
+   "circuit_breaker": false,
+   "alerta_venta": null,
+   "trailing_stop": false,
+   "caida_desde_compra": 8.82
+  },
+  {
+   "simbolo": "BBAI",
+   "tipo": "ACCION",
+   "precio": 1.67,
+   "rsi": 38.03,
+   "rsi_semanal": 31.74,
+   "rsi_mensual": 0,
+   "momentum_3m": -41.99,
+   "momentum_6m": -58.44,
+   "momentum_12m": 0.0,
+   "ma20": 1.79,
+   "ma50": null,
+   "ma200": 3.19,
+   "volatilidad": 92.73,
+   "vol_ratio": 0.93,
+   "tendencia": "BAJISTA",
+   "max_52": 6.74,
+   "distancia_max": 75.22,
+   "distancia_ma200": -47.65,
+   "surge_semanal": -11.6,
+   "score": 23.97,
+   "senal": "PRECAUCION",
+   "razon": "Momentum 3m negativo (-41.99%) — no atrapar cuchillo",
+   "circuit_breaker": false,
+   "alerta_venta": null,
+   "trailing_stop": false,
+   "caida_desde_compra": 0.0
+  }
+ ],
+ "buffett": [],
+ "backtest": {
+  "sharpe": 0.4560054603401243,
+  "max_drawdown": -0.6332817731120103,
+  "win_rate": 0.592617540411658,
+  "profit_factor": 1.274343527647982,
+  "total_return": 0.461364626300771,
+  "benchmark_return": 0.6729840940750302,
+  "reglas": "Entrada: RSI14 ≤ 60, precio > MA200, momentum 3m ≥ -10%, volumen ≥ 0.6x media 20d. Salida: RSI14 ≥ 72 o trailing stop 15.0%. Ejecución al día siguiente.",
+  "detailed": {
+   "NVDA": {
+    "sharpe": 0.8287946828111908,
+    "max_drawdown": -0.332663026985183,
+    "win_rate": 0.6470588235294118,
+    "profit_factor": 1.3466682064038753,
+    "total_return": 1.3783373121920628,
+    "operaciones": 34
+   },
+   "IBIT": {
+    "sharpe": 0.1924854082632044,
+    "max_drawdown": -0.25191366786242053,
+    "win_rate": 0.5384615384615384,
+    "profit_factor": 1.0440514695310779,
+    "total_return": 0.02611181534275508,
+    "operaciones": 13
+   },
+   "CGW": {
+    "sharpe": 0.3781642883568441,
+    "max_drawdown": -0.1757567001718563,
+    "win_rate": 0.7037037037037037,
+    "profit_factor": 1.5227996494646157,
+    "total_return": 0.15529268050815798,
+    "operaciones": 27
+   },
+   "TTWO": {
+    "sharpe": 0.37857950727447914,
+    "max_drawdown": -0.2985744263219091,
+    "win_rate": 0.6363636363636364,
+    "profit_factor": 1.2683801213104844,
+    "total_return": 0.23754062359041334,
+    "operaciones": 22
+   },
+   "BBAI": {
+    "sharpe": 0.502003414994903,
+    "max_drawdown": -0.6332817731120103,
+    "win_rate": 0.4375,
+    "profit_factor": 1.189818191529857,
+    "total_return": 0.5095406998704656,
+    "operaciones": 32
+   }
+  }
+ },
+ "comparacion_vt": {
+  "origen": "recomendaciones",
+  "desde": "2026-04-19",
+  "invertido_usd": 1969.12,
+  "valor_estrategia_usd": 1229.42,
+  "valor_solo_vt_usd": 1862.46,
+  "rend_estrategia_pct": -37.56,
+  "rend_solo_vt_pct": -5.42,
+  "diferencia_pp": -32.15
+ },
+ "posiciones": {
+  "VT": {
+   "precio_compra": 154.5364,
+   "fecha_compra": "2026-04-19",
+   "unidades": 5.981251105080295,
+   "invertido_usd": 924.2973449291948,
+   "origen": "recomendaciones"
+  },
+  "CGW": {
+   "precio_compra": 64.3522,
+   "fecha_compra": "2026-04-19",
+   "unidades": 1.714683501526649,
+   "invertido_usd": 110.33751415545404,
+   "origen": "recomendaciones"
+  },
+  "NVDA": {
+   "precio_compra": 212.1496,
+   "fecha_compra": "2026-05-02",
+   "unidades": 1.210165928000483,
+   "invertido_usd": 256.6290867978702,
+   "origen": "recomendaciones"
+  },
+  "TTWO": {
+   "precio_compra": 239.9431,
+   "fecha_compra": "2026-07-11",
+   "unidades": 0.2587808554586414,
+   "invertido_usd": 62.1116761901768,
+   "origen": "recomendaciones"
+  },
+  "ITOT": {
+   "precio_compra": 159.53,
+   "fecha_compra": "2026-12-05",
+   "unidades": 0.18268334055757646,
+   "invertido_usd": 29.14347331915017,
+   "origen": "bd"
+  }
+ },
+ "alertas": [
+  {
+   "simbolo": "NVDA",
+   "tipo": "TRAILING STOP",
+   "detalle": "Caída 46.4% desde el máximo posterior a la compra"
+  }
+ ]
+}
