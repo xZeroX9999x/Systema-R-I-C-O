@@ -129,6 +129,19 @@ def main():
                 "Backtest: [último año] "
                 + " / ".join(f"{nombre} {oos[nombre]['total_return']:.1%}"
                              for nombre in nombres if oos.get(nombre)))
+        # Robustez por acción: actual vs s1_tendencia vs buy_hold (5 años y último año)
+        det_oos = comp.get('detalle_ultimo_anio') or {}
+        for ticker, est in (comp.get('detalle') or {}).items():
+            partes = []
+            for nombre in ("actual", "s1_tendencia", "buy_hold"):
+                m = est.get(nombre)
+                u = det_oos.get(ticker, {}).get(nombre)
+                if m:
+                    partes.append(
+                        f"{nombre} ret {m['total_return']:.1%} DD {m['max_drawdown']:.1%} "
+                        f"PF {m['profit_factor']:.2f} ops {m['operaciones']:.0f}"
+                        + (f" (1a {u['total_return']:.1%})" if u else ""))
+            logger.info(f"Detalle backtest: {ticker}: " + " | ".join(partes))
 
     # 6. Asignación por volatilidad targeting y motor de decisión
     logger.info("Calculando asignación por volatilidad...")

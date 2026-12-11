@@ -207,4 +207,7 @@ def _armar_comparacion(detalle: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
             comp["fuera_de_muestra"][e] = _media_metricas(lista)
     comp["detalle"] = {
         t: {e: d["completo"][e] for e in est if e in d["completo"]} for t, d in detalle.items()}
+    comp["detalle_ultimo_anio"] = {
+        t: {e: d["fuera_de_muestra"][e] for e in est if e in d["fuera_de_muestra"]}
+        for t, d in detalle.items()}
     return comp
