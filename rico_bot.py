@@ -96,7 +96,8 @@ def main():
             buffett_todos.append(res_buffett)
             logger.info(
                 f"Buffett: {simbolo} puntos {res_buffett.get('score_buffett')} | "
-                f"margen seg. {res_buffett.get('margen_seguridad')}% | señal {res_buffett.get('senal')}")
+                f"margen seg. {res_buffett.get('margen_seguridad')}% | precio/valor {res_buffett.get('precio_sobre_valor')} | "
+                f"valor {res_buffett.get('valor_intrinseco')} | señal {res_buffett.get('senal')}")
         if res_buffett and res_buffett["senal"] == "COMPRAR OPORTUNIDAD":
             oportunidades_encontradas.append(res_buffett)
             logger.info(f"  🔥 ¡OPORTUNIDAD DETECTADA!: {res_buffett['razon']}")
