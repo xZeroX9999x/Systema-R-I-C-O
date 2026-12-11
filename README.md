@@ -19,3 +19,21 @@ v5.0 separa la lógica y mejora con:
 - ✅ **Precios ajustados** para evitar problemas con splits y dividendos
 
 ## Estructura del proyecto
+
+## Buscador manual (fuera del bot semanal)
+
+Analiza **cualquier acción o ETF de Yahoo Finance** con las mismas reglas del bot, la tengas o no. Muestra la señal, los criterios (✔/✘), tu posición propia, el análisis Buffett (solo acciones), el régimen de mercado y un monto sugerido en CLP.
+
+- **No** envía correo, **no** corre en GitHub Actions y **no** escribe en el CSV ni en la BD (solo lectura).
+- Requisitos: `pip install -r requirements.txt`
+
+```bash
+python buscador.py                                  # interactivo ('salir' para terminar)
+python buscador.py NVDA "coca cola" SQM-B.SN        # varios + tabla comparativa
+python buscador.py "coca cola" --primero            # elige el primer candidato sin preguntar
+python buscador.py AAPL --sin-buffett               # omite el análisis Buffett
+```
+
+Notas:
+- Los tickers fuera de EE. UU. llevan el sufijo de Yahoo (`.SN` Santiago, `.MX` México…).
+- El monto sugerido es hipotético: no descuenta lo ya comprado en el mes.
