@@ -61,11 +61,13 @@ jobs:
           KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/rico-release.p12"
+            # Tolera espacios o saltos de línea colados al pegar el secret.
+            printf '%s' "$KS_B64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/rico-release.p12"
             echo "RICO_KEYSTORE_PATH=$RUNNER_TEMP/rico-release.p12" >> "$GITHUB_ENV"
             echo "RICO_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
             echo "RICO_KEY_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
             echo "FIRMADO=1" >> "$GITHUB_ENV"
+            echo "::notice title=firma::Keystore cargado ($(wc -c < "$RUNNER_TEMP/rico-release.p12") bytes); el APK release se firmará."
           else
             echo "::warning title=firma::Falta el secret ANDROID_KEYSTORE_B64; el APK release quedará sin firmar y no se publicará Release."
           fi
