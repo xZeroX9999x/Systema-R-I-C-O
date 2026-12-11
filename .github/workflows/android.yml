@@ -37,7 +37,13 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Generar datos de paridad
-        run: python tests/generar_paridad.py android/app/src/test/resources/paridad.json
+        shell: bash
+        run: |
+          source .github/scripts/anotar.sh
+          if ! python tests/generar_paridad.py android/app/src/test/resources/paridad.json 2> "$RUNNER_TEMP/paridad.err"; then
+            tail -n 12 "$RUNNER_TEMP/paridad.err" | anotar error paridad 12 || true
+            echo "PARIDAD_FALLO=1" >> "$GITHUB_ENV"
+          fi
 
       - uses: actions/setup-java@v6
         with:
@@ -100,15 +106,19 @@ jobs:
           for x in fallos[:10]:
               print("FALLO|" + x)
           PY
-          grep '^RESUMEN|' "$RUNNER_TEMP/tests.txt" | cut -d'|' -f2- | anotar notice tests-android 1
-          grep '^FALLO|' "$RUNNER_TEMP/tests.txt" | cut -d'|' -f2- | anotar error test-android 10
+          grep '^RESUMEN|' "$RUNNER_TEMP/tests.txt" | cut -d'|' -f2- | anotar notice tests-android 1 || true
+          grep '^FALLO|' "$RUNNER_TEMP/tests.txt" | cut -d'|' -f2- | anotar error test-android 10 || true
           if [ -f android/gradle.txt ]; then
             grep -E 'e: |error:|FAILURE|What went wrong|Could not' android/gradle.txt | anotar error gradle 15 || true
           fi
           for a in android/app/build/outputs/apk/release/*.apk; do
-            [ -f "$a" ] && echo "$(du -h "$a" | cut -f1)  $(basename "$a")" | anotar notice apk 1
+            [ -f "$a" ] && echo "$(du -h "$a" | cut -f1)  $(basename "$a")" | anotar notice apk 1 || true
           done
           true
+
+      - name: Fallar si la paridad no se generó
+        if: env.PARIDAD_FALLO == '1'
+        run: exit 1
 
       - uses: actions/upload-artifact@v7
         with:
