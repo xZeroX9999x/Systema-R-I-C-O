@@ -112,6 +112,7 @@ ATR_MULT_STOP_INICIAL = 2.0  # stop inicial = compra - 2 x ATR
 ATR_MULT_TRAILING = 3.0      # chandelier = máximo - 3 x ATR
 OBJETIVO_R_PARCIAL = 2.0     # objetivo de venta parcial en múltiplos de R
 VENTA_PARCIAL_PCT = 33       # % a vender al alcanzar el objetivo
+ATR_RSI_SALIDA = 80          # salida por RSI en la estrategia "atr" del backtest comparativo
 
 ACCION_VENTA_FASES = {
     "FASE_1": {"rsi": 72, "vender_pct": 25, "etiqueta": "Reducir 25% — RSI caliente"},

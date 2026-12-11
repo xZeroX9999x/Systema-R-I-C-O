@@ -112,6 +112,21 @@ def main():
         settings['COMISION']
     )
     logger.info(f"Backtest: Sharpe {backtest_results['sharpe']:.2f} | Max DD {backtest_results['max_drawdown']:.1%}")
+    comp = backtest_results.get('comparacion') or {}
+    if comp:
+        for etiqueta, clave in (("actual", "actual"), ("atr", "atr"), ("buy&hold", "buy_hold")):
+            m = comp.get(clave)
+            if m:
+                logger.info(
+                    f"Backtest: [{etiqueta}] ret {m['total_return']:.1%} | Sharpe {m['sharpe']:.2f} | "
+                    f"DD {m['max_drawdown']:.1%} | win {m['win_rate']:.0%} | "
+                    f"PF {m['profit_factor']:.2f} | ops {m['operaciones']:.0f}")
+        oos = comp.get('fuera_de_muestra') or {}
+        if oos:
+            logger.info(
+                "Backtest: [último año] "
+                + " / ".join(f"{e} {oos.get(k, {}).get('total_return', 0.0):.1%}"
+                             for e, k in (("actual", "actual"), ("atr", "atr"), ("b&h", "buy_hold"))))
 
     # 6. Asignación por volatilidad targeting y motor de decisión
     logger.info("Calculando asignación por volatilidad...")

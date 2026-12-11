@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import logging
 from typing import Dict, List, Any
-from modules import config
+from modules import config, simulador
 from modules.technical import rsi_wilder_serie
 
 logger = logging.getLogger(__name__)
@@ -41,7 +41,8 @@ def _resultado_vacio() -> Dict[str, Any]:
         "total_return": 0.0,
         "benchmark_return": 0.0,
         "reglas": "",
-        "detailed": {}
+        "detailed": {},
+        "comparacion": {},
     }
 
 
@@ -65,6 +66,7 @@ def validar_senales(resultados_etfs: List[Dict],
 
     results = {}
     benchmarks = []
+    detalle = {}
 
     for ticker in tickers:
         try:
@@ -79,6 +81,17 @@ def validar_senales(resultados_etfs: List[Dict],
                 volumen = volumen.reindex(close.index) if volumen is not None else None
             except Exception:
                 volumen = None
+            maximos = minimos = None
+            try:
+                maximos = datos.get('High')
+                minimos = datos.get('Low')
+                if maximos is None or minimos is None:
+                    maximos = minimos = None
+                else:
+                    maximos = maximos.reindex(close.index)
+                    minimos = minimos.reindex(close.index)
+            except Exception:
+                maximos = minimos = None
         except Exception as e:
             logger.warning(f"Error de red al descargar histórico de {ticker}: {e}")
             continue
@@ -99,6 +112,8 @@ def validar_senales(resultados_etfs: List[Dict],
                 ratio = (volumen / vol_media_previa).round(2)
                 entradas = entradas & (ratio >= config.ACCION_VOLUMEN_MIN_RATIO)
             salidas = rsi >= rsi_venta
+
+            senal_entrada = entradas.fillna(False).astype(bool)  # señal del día t (para el simulador)
 
             # Ejecutar al día siguiente para evitar look-ahead
             entradas = entradas.shift(1).fillna(False).astype(bool)
@@ -133,6 +148,12 @@ def validar_senales(resultados_etfs: List[Dict],
             logger.error(f"Error en backtest de {ticker}: {e}")
             continue
 
+        try:
+            detalle[ticker] = simulador.comparar_ticker(
+                close, senal_entrada, high=maximos, low=minimos, comision=comision)
+        except Exception as e:
+            logger.warning(f"Comparación de estrategias fallida para {ticker}: {e}")
+
     if not results:
         logger.warning("Sin resultados de backtest.")
         return _resultado_vacio()
@@ -146,5 +167,25 @@ def validar_senales(resultados_etfs: List[Dict],
         "total_return": sum(r['total_return'] for r in results.values()) / n,
         "benchmark_return": float(np.mean(benchmarks)) if benchmarks else 0.0,
         "reglas": _describir_reglas(),
-        "detailed": results
+        "detailed": results,
+        "comparacion": _armar_comparacion(detalle),
     }
+
+
+def _media_metricas(lista: List[Dict[str, float]]) -> Dict[str, float]:
+    if not lista:
+        return {}
+    return {k: _finito(np.mean([m[k] for m in lista])) for k in lista[0]}
+
+
+def _armar_comparacion(detalle: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    """Media entre tickers de las métricas del simulador para cada estrategia."""
+    if not detalle:
+        return {}
+    est = simulador.ESTRATEGIAS
+    comp = {e: _media_metricas([d["completo"][e] for d in detalle.values()]) for e in est}
+    comp["fuera_de_muestra"] = {
+        e: _media_metricas([d["fuera_de_muestra"][e] for d in detalle.values()]) for e in est}
+    comp["detalle"] = {
+        t: {e: d["completo"][e] for e in est} for t, d in detalle.items()}
+    return comp
