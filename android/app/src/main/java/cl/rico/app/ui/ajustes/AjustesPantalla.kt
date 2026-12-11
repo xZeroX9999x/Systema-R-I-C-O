@@ -139,7 +139,9 @@ class AjustesVm(private val c: Contenedor) : VmCarga<AjustesBase>() {
                     alTerminar()
                 }
                 val v = c.github.validarToken()
-                _mensajeToken.value = v.valido to v.mensaje
+                val subidas = if (v.valido) c.repositorio.sincronizarPendientes() else 0
+                _mensajeToken.value = v.valido to
+                    (v.mensaje + if (subidas > 0) " Se subieron $subidas operaciones guardadas en el teléfono." else "")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -273,7 +275,13 @@ private fun Contenido(vm: AjustesVm, base: AjustesBase) {
             msgRepo?.let { (ok, t) -> Text(t, color = if (ok) RicoVerde else RicoRojo, style = MaterialTheme.typography.bodyMedium) }
         }
 
-        Tarjeta(titulo = "Token de GitHub") {
+        Tarjeta(titulo = "Token de GitHub (opcional)") {
+            Text(
+                "La app funciona sin token: lee los datos del bot del repositorio público y guarda tus " +
+                    "operaciones en este teléfono. Con un token, las operaciones se suben a operaciones.csv " +
+                    "en GitHub (también las que estaban en el teléfono) y el bot las tiene en cuenta.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
             Text(if (tieneToken) "Hay un token guardado (cifrado)." else "No hay token guardado.",
                 style = MaterialTheme.typography.bodyMedium)
             OutlinedTextField(

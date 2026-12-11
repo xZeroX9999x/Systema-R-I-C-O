@@ -7,6 +7,7 @@ import cl.rico.app.datos.Cifrador
 import cl.rico.app.datos.CifradorKeystore
 import cl.rico.app.datos.GestorToken
 import cl.rico.app.datos.GitHubCliente
+import cl.rico.app.datos.OperacionesLocales
 import cl.rico.app.datos.Preferencias
 import cl.rico.app.datos.RicoRepositorio
 import cl.rico.app.datos.YahooCliente
@@ -49,5 +50,9 @@ class Contenedor(private val app: Application) {
         )
     }
 
-    val repositorio: RicoRepositorio by lazy { RicoRepositorio(github, yahoo, preferencias) }
+    val operacionesLocales: OperacionesLocales by lazy { OperacionesLocales(app.filesDir) }
+
+    val repositorio: RicoRepositorio by lazy {
+        RicoRepositorio(github, yahoo, preferencias, operacionesLocales)
+    }
 }

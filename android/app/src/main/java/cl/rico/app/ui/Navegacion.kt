@@ -149,7 +149,6 @@ fun RicoNavegacion(destinoPendiente: String?, alConsumirDestino: () -> Unit) {
                     tickerInicial = e.arguments?.getString("ticker").orEmpty(),
                     tipoInicial = e.arguments?.getString("tipo") ?: "COMPRA",
                     onAtras = { nav.popBackStack() },
-                    onIrAjustes = { nav.irATab(Rutas.AJUSTES) },
                 )
             }
         }
