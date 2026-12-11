@@ -51,6 +51,7 @@ class GitHubClienteTest {
         cliente = OkHttpClient(),
         almacen = almacen,
         baseUrl = servidor.url("/").toString().trimEnd('/'),
+        rawBaseUrl = servidor.url("/raw").toString().trimEnd('/'),
     )
 
     private val estadoJson = """
@@ -68,10 +69,38 @@ class GitHubClienteTest {
     }
 
     @Test
-    fun estadoRawYLuego304UsaCache() = runBlocking {
+    fun sinTokenLeeEstadoPorRawYLuego304UsaCache() = runBlocking {
         servidor.enqueue(MockResponse().setResponseCode(200).addHeader("ETag", "\"abc\"").setBody(estadoJson))
         servidor.enqueue(MockResponse().setResponseCode(304))
         val gh = cliente(null)
+
+        val e1 = gh.estado()
+        assertEquals("2026-12-12T14:00:00Z", e1.generadoEn)
+        val r1 = servidor.takeRequest()
+        assertEquals("/raw/u/r/main/datos/estado.json", r1.path)
+        assertNull(r1.getHeader("Authorization"))
+        assertNull(r1.getHeader("If-None-Match"))
+
+        assertEquals(e1, gh.estado())
+        assertEquals("\"abc\"", servidor.takeRequest().getHeader("If-None-Match"))
+    }
+
+    @Test
+    fun datoNoPublicadoDaMensajeDelBot() = runBlocking {
+        servidor.enqueue(MockResponse().setResponseCode(404).setBody("404: Not Found"))
+        try {
+            cliente(null).stops()
+            fail("debía lanzar ErrorDatos")
+        } catch (e: ErrorDatos) {
+            assertEquals("El bot aún no ha publicado stops.json; aparecerá cuando corra su próxima ejecución.", e.message)
+        }
+    }
+
+    @Test
+    fun conTokenLeeEstadoPorApiYLuego304UsaCache() = runBlocking {
+        servidor.enqueue(MockResponse().setResponseCode(200).addHeader("ETag", "\"abc\"").setBody(estadoJson))
+        servidor.enqueue(MockResponse().setResponseCode(304))
+        val gh = cliente("tok")
 
         val e1 = gh.estado()
         assertEquals("2026-12-12T14:00:00Z", e1.generadoEn)
@@ -81,19 +110,12 @@ class GitHubClienteTest {
         assertEquals("/repos/u/r/contents/datos/estado.json?ref=main", r1.path)
         assertEquals("application/vnd.github.raw+json", r1.getHeader("Accept"))
         assertEquals("2022-11-28", r1.getHeader("X-GitHub-Api-Version"))
-        assertNull(r1.getHeader("Authorization"))
+        assertEquals("Bearer tok", r1.getHeader("Authorization"))
         assertNull(r1.getHeader("If-None-Match"))
 
         val e2 = gh.estado()
         assertEquals(e1, e2)
         assertEquals("\"abc\"", servidor.takeRequest().getHeader("If-None-Match"))
-    }
-
-    @Test
-    fun conTokenEnviaAuthorization() = runBlocking {
-        servidor.enqueue(MockResponse().setResponseCode(200).setBody(estadoJson))
-        cliente("tok").estado()
-        assertEquals("Bearer tok", servidor.takeRequest().getHeader("Authorization"))
     }
 
     @Test
@@ -147,10 +169,20 @@ class GitHubClienteTest {
     fun operacionesLeeCsvYSha() = runBlocking {
         val csv = "fecha,ticker,tipo,monto_clp,precio,usd_clp,nota\n2026-01-05,VT,COMPRA,30000,100,950,ok\n"
         servidor.enqueue(MockResponse().setResponseCode(200).setBody(contenidoGitHub(csv, "s9")))
-        val (ops, sha) = cliente(null).operaciones()
+        val (ops, sha) = cliente("t").operaciones()
         assertEquals("s9", sha)
         assertEquals(1, ops.size)
         assertEquals("VT", ops[0].ticker)
+    }
+
+    @Test
+    fun sinTokenLeeOperacionesPorRaw() = runBlocking {
+        val csv = "fecha,ticker,tipo,monto_clp,precio,usd_clp,nota\n2026-01-05,VT,COMPRA,30000,100,950,ok\n"
+        servidor.enqueue(MockResponse().setResponseCode(200).setBody(csv))
+        val (ops, sha) = cliente(null).operaciones()
+        assertEquals("/raw/u/r/main/operaciones.csv", servidor.takeRequest().path)
+        assertEquals("", sha)
+        assertEquals("VT", ops.single().ticker)
     }
 
     @Test

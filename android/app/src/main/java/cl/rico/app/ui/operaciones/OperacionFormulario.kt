@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import cl.rico.app.Contenedor
 import cl.rico.app.datos.ErrorDatos
+import cl.rico.app.datos.GuardadoOperacion
 import cl.rico.app.datos.InfoInstrumento
 import cl.rico.app.dominio.Operacion
 import cl.rico.app.dominio.TipoOperacion
@@ -89,10 +90,10 @@ data class FormOp(
     val unidadesActuales: Double? = null,
     val errorCampos: String? = null,
     val confirmando: Boolean = false,
-    val faltaToken: Boolean = false,
+    val hayToken: Boolean = false,
     val enviando: Boolean = false,
     val errorEnvio: String? = null,
-    val exito: Boolean = false,
+    val guardadoEn: GuardadoOperacion? = null,
 )
 
 private fun textoNumero(v: Double, decimales: Int): String =
@@ -133,7 +134,6 @@ class OperacionVm(private val c: Contenedor, tickerInicial: String, tipoInicial:
     fun cambiarFecha(d: LocalDate) = _f.update { it.copy(fecha = d, errorCampos = null) }
     fun cambiarNota(s: String) = _f.update { it.copy(nota = s) }
     fun cerrarConfirmacion() = _f.update { it.copy(confirmando = false) }
-    fun cerrarFaltaToken() = _f.update { it.copy(faltaToken = false) }
     fun cerrarErrorEnvio() = _f.update { it.copy(errorEnvio = null) }
 
     /** Valida el ticker con Yahoo y prellena el precio actual. */
@@ -186,7 +186,7 @@ class OperacionVm(private val c: Contenedor, tickerInicial: String, tipoInicial:
 
     private fun error(msg: String) = _f.update { it.copy(errorCampos = msg) }
 
-    /** Valida los campos y abre la confirmación (o el aviso de token faltante). */
+    /** Valida los campos y abre la confirmación. */
     fun preparar() {
         val s = _f.value
         val monto = aDouble(s.monto)
@@ -207,8 +207,8 @@ class OperacionVm(private val c: Contenedor, tickerInicial: String, tipoInicial:
             }
         }
         viewModelScope.launch {
-            val hayToken = !c.gestorToken.leer().isNullOrBlank()
-            _f.update { if (hayToken) it.copy(confirmando = true, errorCampos = null) else it.copy(faltaToken = true) }
+            val hayToken = c.github.tieneToken()
+            _f.update { it.copy(confirmando = true, hayToken = hayToken, errorCampos = null) }
         }
     }
 
@@ -226,8 +226,8 @@ class OperacionVm(private val c: Contenedor, tickerInicial: String, tipoInicial:
         viewModelScope.launch {
             _f.update { it.copy(enviando = true, errorEnvio = null) }
             try {
-                c.repositorio.registrarOperacion(op)
-                _f.update { it.copy(enviando = false, confirmando = false, exito = true) }
+                val donde = c.repositorio.registrarOperacion(op)
+                _f.update { it.copy(enviando = false, confirmando = false, guardadoEn = donde) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ErrorDatos) {
@@ -244,7 +244,6 @@ fun OperacionFormulario(
     tickerInicial: String,
     tipoInicial: String,
     onAtras: () -> Unit,
-    onIrAjustes: () -> Unit,
 ) {
     val vm = vmRico { OperacionVm(it, tickerInicial, tipoInicial) }
     val s by vm.f.collectAsStateWithLifecycle()
@@ -388,22 +387,16 @@ fun OperacionFormulario(
                     Fila("Unidades aprox.", formatoNumero(if (precio > 0) monto / usd / precio else 0.0, 4))
                     Fila("Fecha", s.fecha.toString())
                     if (s.nota.isNotBlank()) Fila("Nota", s.nota)
-                    Text("Se añadirá al final de operaciones.csv en GitHub.", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        if (s.hayToken) "Se añadirá al final de operaciones.csv en GitHub."
+                        else "Se guardará en este teléfono.",
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                     if (s.enviando) CircularProgressIndicator(Modifier.size(28.dp))
                 }
             },
             confirmButton = { TextButton(onClick = vm::enviar, enabled = !s.enviando) { Text("Confirmar") } },
             dismissButton = { TextButton(onClick = vm::cerrarConfirmacion, enabled = !s.enviando) { Text("Volver") } },
-        )
-    }
-
-    if (s.faltaToken) {
-        AlertDialog(
-            onDismissRequest = vm::cerrarFaltaToken,
-            title = { Text("Falta el token de GitHub") },
-            text = { Text("Para registrar operaciones necesitas configurar un token de GitHub con permiso de escritura en Ajustes.") },
-            confirmButton = { TextButton(onClick = { vm.cerrarFaltaToken(); onIrAjustes() }) { Text("Ir a Ajustes") } },
-            dismissButton = { TextButton(onClick = vm::cerrarFaltaToken) { Text("Cancelar") } },
         )
     }
 
@@ -416,11 +409,19 @@ fun OperacionFormulario(
         )
     }
 
-    if (s.exito) {
+    s.guardadoEn?.let { donde ->
         AlertDialog(
             onDismissRequest = onAtras,
             title = { Text("Operación registrada") },
-            text = { Text("Se añadió a operaciones.csv en GitHub.") },
+            text = {
+                Text(
+                    when {
+                        donde == GuardadoOperacion.GITHUB -> "Se añadió a operaciones.csv en GitHub."
+                        s.hayToken -> "Sin conexión con GitHub: quedó guardada en este teléfono y se subirá sola más tarde."
+                        else -> "Quedó guardada en este teléfono."
+                    },
+                )
+            },
             confirmButton = { TextButton(onClick = onAtras) { Text("Aceptar") } },
         )
     }

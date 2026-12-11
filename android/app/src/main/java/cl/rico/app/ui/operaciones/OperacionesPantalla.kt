@@ -20,7 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cl.rico.app.Contenedor
-import cl.rico.app.dominio.Operacion
+import cl.rico.app.datos.OperacionMostrada
 import cl.rico.app.dominio.TipoOperacion
 import cl.rico.app.ui.Chip
 import cl.rico.app.ui.PantallaBase
@@ -33,10 +33,10 @@ import cl.rico.app.ui.tema.RicoRojo
 import cl.rico.app.ui.tema.RicoVerde
 import cl.rico.app.ui.vmRico
 
-class OperacionesVm(private val c: Contenedor) : VmCarga<List<Operacion>>() {
-    /** Lee operaciones.csv directo de GitHub para mostrar sus errores reales; más recientes primero. */
-    override suspend fun obtener(forzar: Boolean): List<Operacion> =
-        c.github.operaciones().first.reversed().sortedByDescending { it.fecha }
+class OperacionesVm(private val c: Contenedor) : VmCarga<List<OperacionMostrada>>() {
+    /** GitHub + las guardadas en el teléfono; más recientes primero. */
+    override suspend fun obtener(forzar: Boolean): List<OperacionMostrada> =
+        c.repositorio.operacionesParaMostrar().reversed().sortedByDescending { it.operacion.fecha }
 }
 
 @Composable
@@ -65,11 +65,16 @@ fun OperacionesPantalla(onNueva: () -> Unit) {
                                 style = MaterialTheme.typography.bodyLarge)
                         }
                     }
-                    itemsIndexed(ops) { _, op ->
+                    itemsIndexed(ops) { _, mostrada ->
+                        val op = mostrada.operacion
                         Tarjeta {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(op.ticker, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Chip(op.tipo.name, if (op.tipo == TipoOperacion.COMPRA) RicoVerde else RicoRojo)
+                            }
+                            if (mostrada.soloTelefono) {
+                                Text("Guardada en este teléfono", style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text("${op.fecha} · ${formatoClp(op.montoClp)}", style = MaterialTheme.typography.bodyMedium)
                             Text("Precio ${formatoNumero(op.precio, 2)} · USD/CLP ${formatoNumero(op.usdClp, 2)}",

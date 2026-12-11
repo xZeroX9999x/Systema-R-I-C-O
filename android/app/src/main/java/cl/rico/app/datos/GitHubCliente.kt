@@ -48,7 +48,11 @@ private fun JsonElement?.texto(): String? =
 
 const val MENSAJE_TOKEN = "Token inválido o sin permiso Contents: write sobre el repo"
 
-/** Cliente de la API REST de GitHub para leer datos publicados y registrar operaciones. */
+/**
+ * Cliente de GitHub para leer datos publicados y registrar operaciones.
+ * Sin token lee los archivos del repo público por raw.githubusercontent.com (sin el límite de 60
+ * consultas/hora de la API anónima); con token usa la API REST, que además permite escribir.
+ */
 class GitHubCliente(
     private val repo: String,
     private val proveedorToken: suspend () -> String?,
@@ -56,6 +60,7 @@ class GitHubCliente(
     private val almacen: AlmacenArchivos,
     private val baseUrl: String = "https://api.github.com",
     private val proveedorRepo: (suspend () -> String)? = null,
+    private val rawBaseUrl: String = "https://raw.githubusercontent.com",
 ) {
     private companion object {
         const val ACCEPT_JSON = "application/vnd.github+json"
@@ -65,6 +70,16 @@ class GitHubCliente(
     }
 
     private suspend fun repoActual(): String = proveedorRepo?.invoke() ?: repo
+
+    suspend fun tieneToken(): Boolean = !proveedorToken().isNullOrBlank()
+
+    /** GET anónimo de un archivo del repo en main por raw.githubusercontent.com. */
+    private suspend fun pedirRaw(rutaArchivo: String, etag: String? = null): RespuestaHttp {
+        val url = "$rawBaseUrl/${repoActual()}/main/$rutaArchivo".toHttpUrl()
+        val b = Request.Builder().url(url).header("Cache-Control", "no-cache")
+        if (etag != null) b.header("If-None-Match", etag)
+        return cliente.ejecutar(b.get().build())
+    }
 
     private suspend fun pedir(
         metodo: String,
@@ -103,12 +118,18 @@ class GitHubCliente(
 
     /** Descarga (o reutiliza la caché si 304) un archivo de datos/. Devuelve (texto, etag, vinoDeCache). */
     private suspend fun descargar(nombre: String): Triple<String, String?, Boolean> {
+        val conToken = tieneToken()
         val ruta = "/contents/datos/$nombre?ref=main"
+        suspend fun get(etag: String?) =
+            if (conToken) pedir("GET", ruta, accept = ACCEPT_RAW, etag = etag) else pedirRaw("datos/$nombre", etag)
         val cache = almacen.leer(nombre)
         val etag = if (cache != null) almacen.etag(nombre) else null
-        var r = pedir("GET", ruta, accept = ACCEPT_RAW, etag = etag)
+        var r = get(etag)
         if (r.codigo == 304 && cache != null) return Triple(cache, etag, true)
-        if (r.codigo == 304) r = pedir("GET", ruta, accept = ACCEPT_RAW)
+        if (r.codigo == 304) r = get(null)
+        if (r.codigo == 404) {
+            throw ErrorDatos("El bot aún no ha publicado $nombre; aparecerá cuando corra su próxima ejecución.", 404)
+        }
         if (r.codigo != 200) fallar(r)
         return Triple(r.cuerpo, r.cabecera("etag"), false)
     }
@@ -145,8 +166,14 @@ class GitHubCliente(
 
     // --- operaciones.csv ---------------------------------------------------------------
 
-    /** null si el archivo no existe (404). */
+    /** null si el archivo no existe (404). Sin token se lee por raw (sha vacío: solo lectura). */
     private suspend fun leerArchivoOperaciones(): ArchivoRemoto? {
+        if (!tieneToken()) {
+            val raw = pedirRaw("operaciones.csv")
+            if (raw.codigo == 404) return null
+            if (raw.codigo != 200) fallar(raw)
+            return ArchivoRemoto(raw.cuerpo, "")
+        }
         val r = pedir("GET", "$RUTA_OPERACIONES?ref=main")
         if (r.codigo == 404) return null
         if (r.codigo != 200) fallar(r)

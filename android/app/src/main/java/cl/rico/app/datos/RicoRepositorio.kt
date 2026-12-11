@@ -51,6 +51,12 @@ data class FilaPortafolio(
     val superaMaxPeso: Boolean,
 )
 
+/** Operación para mostrar; [soloTelefono] = guardada en el teléfono y aún no está en GitHub. */
+data class OperacionMostrada(val operacion: Operacion, val soloTelefono: Boolean)
+
+/** Cómo quedó guardada una operación nueva. */
+enum class GuardadoOperacion { GITHUB, TELEFONO }
+
 data class Portafolio(
     val filas: List<FilaPortafolio>,
     val totalUsd: Double,
@@ -65,6 +71,7 @@ class RicoRepositorio(
     private val github: GitHubCliente,
     private val yahoo: YahooCliente,
     private val preferencias: Preferencias? = null,
+    private val locales: OperacionesLocales? = null,
     private val reloj: () -> Long = System::currentTimeMillis,
 ) {
     private companion object {
@@ -76,6 +83,8 @@ class RicoRepositorio(
     private class Memo<T>(val valor: T, val en: Long)
 
     private val candado = Mutex()
+    private val candadoSync = Mutex()
+    @Volatile private var ultimoIntentoSync = 0L
     @Volatile private var memoEstado: Memo<ResultadoEstado>? = null
     @Volatile private var memoOperaciones: Memo<List<Operacion>>? = null
     @Volatile private var memoRegimen: Memo<Regimen>? = null
@@ -112,12 +121,50 @@ class RicoRepositorio(
 
     // --- posiciones ---------------------------------------------------------------------
 
-    private suspend fun operaciones(): List<Operacion> {
+    /** Operaciones de GitHub (en el orden del archivo); sin red, las últimas conocidas. */
+    private suspend fun operacionesRemotas(): List<Operacion> {
         val m = memoOperaciones
         if (m != null && reloj() - m.en < TTL_OPERACIONES_MS) return m.valor
         val ops = try { github.operaciones().first } catch (e: ErrorDatos) { return m?.valor ?: emptyList() }
         memoOperaciones = Memo(ops, reloj())
         return ops
+    }
+
+    /** GitHub + las guardadas solo en el teléfono (estas al final, en el orden en que se registraron). */
+    private suspend fun operaciones(): List<Operacion> {
+        sincronizarPendientes(forzar = false)
+        return operacionesRemotas() + (locales?.leer().orEmpty())
+    }
+
+    /**
+     * Si hay token, sube a GitHub las operaciones guardadas en el teléfono (en orden) y las quita
+     * de ahí. Si una falla, se detiene y las restantes quedan pendientes. Devuelve cuántas subió.
+     * Sin [forzar], como mucho un intento por minuto (se llama en cada lectura de operaciones).
+     */
+    suspend fun sincronizarPendientes(forzar: Boolean = true): Int = withContext(Dispatchers.IO) {
+        val loc = locales ?: return@withContext 0
+        candadoSync.withLock { sincronizar(loc, forzar) }
+    }
+
+    private suspend fun sincronizar(loc: OperacionesLocales, forzar: Boolean): Int {
+        if (!forzar && reloj() - ultimoIntentoSync < TTL_OPERACIONES_MS) return 0
+        if (loc.leer().isEmpty() || !github.tieneToken()) return 0
+        ultimoIntentoSync = reloj()
+        var subidas = 0
+        for (op in loc.leer()) {
+            try {
+                github.agregarOperacion(op)
+            } catch (e: ErrorDatos) {
+                break
+            }
+            loc.quitar(op)
+            subidas++
+        }
+        if (subidas > 0) {
+            memoOperaciones = null
+            memoEstado = null
+        }
+        return subidas
     }
 
     /** Posiciones desde operaciones.csv (origen "operaciones"); si está vacío, las del estado.json del bot. */
@@ -127,13 +174,52 @@ class RicoRepositorio(
         else estadoOpcional()?.posiciones?.mapValues { it.value.aPosicion() } ?: emptyMap()
     }
 
-    /** Operaciones del registro (en el orden del archivo). */
+    /** Operaciones del registro (en el orden del archivo, luego las del teléfono). */
     suspend fun operacionesRegistradas(): List<Operacion> = withContext(Dispatchers.IO) { operaciones() }
 
-    suspend fun registrarOperacion(op: Operacion) = withContext(Dispatchers.IO) {
+    /** Para la pantalla de operaciones: lee GitHub sin caché y marca las que están solo en el teléfono. */
+    suspend fun operacionesParaMostrar(): List<OperacionMostrada> = withContext(Dispatchers.IO) {
+        sincronizarPendientes()
+        memoOperaciones = null
+        val remotas = try {
+            operacionesRemotas()
+        } catch (e: ErrorDatos) {
+            emptyList()
+        }
+        remotas.map { OperacionMostrada(it, false) } + locales?.leer().orEmpty().map { OperacionMostrada(it, true) }
+    }
+
+    /**
+     * Sin token la guarda en el teléfono. Con token sube antes las pendientes (para respetar el orden)
+     * y la escribe en GitHub; si no hay conexión, la deja en el teléfono para subirla después.
+     */
+    suspend fun registrarOperacion(op: Operacion): GuardadoOperacion = withContext(Dispatchers.IO) {
+        val loc = locales
+        if (loc != null) {
+            if (!github.tieneToken()) {
+                loc.agregar(op)
+                return@withContext GuardadoOperacion.TELEFONO
+            }
+            sincronizarPendientes()
+            if (loc.leer().isNotEmpty()) {   // quedan pendientes sin subir: va detrás de ellas
+                loc.agregar(op)
+                return@withContext GuardadoOperacion.TELEFONO
+            }
+            try {
+                github.agregarOperacion(op)
+            } catch (e: ErrorDatos) {
+                if (e.codigo != null) throw e   // error de GitHub (token, permisos): mostrarlo
+                loc.agregar(op)                 // sin conexión
+                return@withContext GuardadoOperacion.TELEFONO
+            }
+            memoOperaciones = null
+            memoEstado = null
+            return@withContext GuardadoOperacion.GITHUB
+        }
         github.agregarOperacion(op)
         memoOperaciones = null
         memoEstado = null
+        GuardadoOperacion.GITHUB
     }
 
     // --- análisis en vivo ---------------------------------------------------------------
