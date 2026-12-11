@@ -30,7 +30,7 @@ PASO_FERIADOS = 23
 
 def _fechas(n):
     """n días hábiles terminando en FECHA_FIN, con huecos (feriados) deterministas."""
-    base = pd.bdate_range(end=FECHA_FIN, periods=n + n // PASO_FERIADOS + 1)
+    base = pd.bdate_range(end=FECHA_FIN, periods=n + 2 * (n // PASO_FERIADOS) + 5)
     # nunca se quita el último día
     quitar = {i for i in range(5, len(base) - 1, PASO_FERIADOS)}
     fechas = [d for i, d in enumerate(base) if i not in quitar]
