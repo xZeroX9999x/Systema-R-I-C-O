@@ -379,6 +379,7 @@ def analizar_accion(simbolo: str, historico_compras: Optional[Dict[str, Any]] = 
             "rsi": rsi_diario,
             "rsi_semanal": rsi_semanal,
             "rsi_mensual": 0,
+            "momentum_3m": momentum_3m,
             "momentum_6m": momentum_6m,
             "momentum_12m": momentum_12m,
             "ma20": ma20,
