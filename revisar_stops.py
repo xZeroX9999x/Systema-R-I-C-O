@@ -48,6 +48,15 @@ def construir_html(alertas, fecha):
     )
 
 
+def _publicar_stops(revisadas, alertas) -> None:
+    """Publica datos/stops.json; un fallo se registra pero no afecta al resto."""
+    try:
+        from modules import exportar
+        exportar.escribir_stops("datos/stops.json", revisadas, alertas)
+    except Exception as e:
+        logger.error("Error exportando datos/stops.json: %s", e)
+
+
 def main() -> int:
     from modules import config, state, technical, html_generator
 
@@ -63,9 +72,12 @@ def main() -> int:
 
     if not posiciones:
         logger.info("Sin posiciones abiertas en acciones. Nada que revisar.")
+        _publicar_stops([], [])
         return 0
 
     alertas = []
+    revisadas = []
+    alertas_pub = []
     analizadas = 0
     for ticker in sorted(posiciones):
         try:
@@ -81,7 +93,22 @@ def main() -> int:
         precio = r.get("precio") or 0.0
         print(f"{ticker:8s} precio={precio:>10.2f}  caída desde máximo={caida:>6.2f}%  señal={r.get('senal')}")
 
+        revisadas.append({
+            "simbolo": ticker,
+            "precio": r.get("precio"),
+            "caida_desde_compra": r.get("caida_desde_compra"),
+            "senal": r.get("senal"),
+        })
         venta = r.get("alerta_venta")
+        if r.get("trailing_stop"):
+            alertas_pub.append({
+                "simbolo": ticker, "tipo": "TRAILING STOP",
+                "detalle": f"Caída {caida}% desde el máximo posterior a la compra",
+            })
+        if venta:
+            alertas_pub.append({
+                "simbolo": ticker, "tipo": "VENTA", "detalle": venta.get("etiqueta") or "",
+            })
         if r.get("trailing_stop") or venta:
             if venta:
                 accion = venta.get("etiqueta") or "Revisar/cerrar posición (trailing stop)"
@@ -98,6 +125,8 @@ def main() -> int:
     if analizadas == 0:
         logger.error("No se pudo analizar ninguna posición.")
         return 1
+
+    _publicar_stops(revisadas, alertas_pub)
 
     if not alertas:
         logger.info("Sin alertas de stops. No se envía correo.")

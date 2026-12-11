@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="rico_fondo">#0F0F23</color>
+
+    <style name="Theme.Rico" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/rico_fondo</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>
