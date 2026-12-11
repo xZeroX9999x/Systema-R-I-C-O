@@ -114,6 +114,16 @@ OBJETIVO_R_PARCIAL = 2.0     # objetivo de venta parcial en múltiplos de R
 VENTA_PARCIAL_PCT = 33       # % a vender al alcanzar el objetivo
 ATR_RSI_SALIDA = 80          # salida por RSI en la estrategia "atr" del backtest comparativo
 
+# Variantes de backtest, no usadas en vivo
+E1_RETROCESO_MIN_PCT = 5.0    # variante de backtest, no usada en vivo: retroceso mínimo bajo el máximo de cierres
+E1_RETROCESO_MAX_PCT = 15.0   # variante de backtest, no usada en vivo: retroceso máximo
+E1_VENTANA_MAXIMO = 63        # variante de backtest, no usada en vivo: días del máximo de cierres
+E1_RSI_MIN = 35               # variante de backtest, no usada en vivo
+E1_RSI_MAX = 55               # variante de backtest, no usada en vivo
+E1_MA_RAPIDA = 50             # variante de backtest, no usada en vivo: MA50 > MA200
+FUERZA_REL_DIAS = 126         # variante de backtest, no usada en vivo: ventana de fuerza relativa vs VT
+S1_DIAS_BAJO_MA200 = 3        # variante de backtest, no usada en vivo: cierres seguidos bajo MA200 para salir
+
 ACCION_VENTA_FASES = {
     "FASE_1": {"rsi": 72, "vender_pct": 25, "etiqueta": "Reducir 25% — RSI caliente"},
     "FASE_2": {"rsi": 78, "vender_pct": 35, "etiqueta": "Reducir 35% — RSI sobrecalentado"},

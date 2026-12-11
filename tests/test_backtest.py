@@ -56,13 +56,17 @@ def test_validar_senales_incluye_comparacion(monkeypatch):
     monkeypatch.setattr(backtest.config, "ACCION_VOLUMEN_MIN_RATIO", 0)
     res = backtest.validar_senales([], [], 0.0015)
     comp = res["comparacion"]
-    for est in ("actual", "atr", "buy_hold"):
+    for est in ("actual", "atr", "buy_hold", "e1_retroceso", "e2_fuerza",
+                "e3_retroceso_fuerza", "s1_tendencia"):
         assert est in comp and comp[est]
         assert est in comp["fuera_de_muestra"]
+        assert "exposicion" in comp[est]
         for v in comp[est].values():
             assert np.isfinite(v)
     assert set(comp["detalle"]) == set(backtest.config.ACCIONES_TACTICAS)
-    assert set(comp["detalle"][next(iter(comp["detalle"]))]) == {"actual", "atr", "buy_hold"}
+    assert set(comp["detalle"][next(iter(comp["detalle"]))]) == {
+        "actual", "atr", "buy_hold", "e1_retroceso", "e2_fuerza", "e3_retroceso_fuerza",
+        "s1_tendencia"}
 
 
 def test_resultado_vacio_incluye_comparacion():

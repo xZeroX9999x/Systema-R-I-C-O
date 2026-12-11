@@ -114,19 +114,34 @@ def main():
     logger.info(f"Backtest: Sharpe {backtest_results['sharpe']:.2f} | Max DD {backtest_results['max_drawdown']:.1%}")
     comp = backtest_results.get('comparacion') or {}
     if comp:
-        for etiqueta, clave in (("actual", "actual"), ("atr", "atr"), ("buy&hold", "buy_hold")):
-            m = comp.get(clave)
+        nombres = ("actual", "atr", "e1_retroceso", "e2_fuerza", "e3_retroceso_fuerza",
+                   "s1_tendencia", "buy_hold")
+        for nombre in nombres:
+            m = comp.get(nombre)
             if m:
                 logger.info(
-                    f"Backtest: [{etiqueta}] ret {m['total_return']:.1%} | Sharpe {m['sharpe']:.2f} | "
-                    f"DD {m['max_drawdown']:.1%} | win {m['win_rate']:.0%} | "
-                    f"PF {m['profit_factor']:.2f} | ops {m['operaciones']:.0f}")
+                    f"Backtest: [{nombre}] ret {m['total_return']:.1%} | Sharpe {m['sharpe']:.2f} | "
+                    f"DD {m['max_drawdown']:.1%} | PF {m['profit_factor']:.2f} | "
+                    f"ops {m['operaciones']:.0f} | expo {m['exposicion']:.0%}")
         oos = comp.get('fuera_de_muestra') or {}
         if oos:
             logger.info(
                 "Backtest: [último año] "
-                + " / ".join(f"{e} {oos.get(k, {}).get('total_return', 0.0):.1%}"
-                             for e, k in (("actual", "actual"), ("atr", "atr"), ("b&h", "buy_hold"))))
+                + " / ".join(f"{nombre} {oos[nombre]['total_return']:.1%}"
+                             for nombre in nombres if oos.get(nombre)))
+        # Robustez por acción: actual vs s1_tendencia vs buy_hold (5 años y último año)
+        det_oos = comp.get('detalle_ultimo_anio') or {}
+        for ticker, est in (comp.get('detalle') or {}).items():
+            partes = []
+            for nombre in ("actual", "s1_tendencia", "buy_hold"):
+                m = est.get(nombre)
+                u = det_oos.get(ticker, {}).get(nombre)
+                if m:
+                    partes.append(
+                        f"{nombre} ret {m['total_return']:.1%} DD {m['max_drawdown']:.1%} "
+                        f"PF {m['profit_factor']:.2f} ops {m['operaciones']:.0f}"
+                        + (f" (1a {u['total_return']:.1%})" if u else ""))
+            logger.info(f"Detalle backtest: {ticker}: " + " | ".join(partes))
 
     # 6. Asignación por volatilidad targeting y motor de decisión
     logger.info("Calculando asignación por volatilidad...")
