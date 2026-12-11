@@ -61,6 +61,7 @@ jobs:
           grep -E 'Backtest:|ERROR|CRITICAL' bot.txt | anotar warning bot 12
           grep -E 'Detalle backtest:' bot.txt | anotar notice backtest 10
           grep -E ' - WARNING - ' bot.txt | anotar warning avisos-bot 15
+          grep -E 'modules.backtest - ' bot.txt | anotar notice log-backtest 10
           if [ "$codigo" -ne 0 ]; then
             echo "::error title=bot::rico_bot.py terminó con código $codigo"
           fi
