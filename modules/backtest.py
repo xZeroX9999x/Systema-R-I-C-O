@@ -4,9 +4,11 @@
 
 import vectorbt as vbt
 import numpy as np
+import pandas as pd
 import logging
 from typing import Dict, List, Any
-from modules import config
+from modules import config, simulador
+from modules.technical import rsi_wilder_serie
 
 logger = logging.getLogger(__name__)
 
@@ -39,14 +41,15 @@ def _resultado_vacio() -> Dict[str, Any]:
         "total_return": 0.0,
         "benchmark_return": 0.0,
         "reglas": "",
-        "detailed": {}
+        "detailed": {},
+        "comparacion": {},
     }
 
 
 def _describir_reglas() -> str:
     rsi_venta = config.ACCION_VENTA_FASES["FASE_1"]["rsi"]
     return (
-        f"Entrada: RSI14 ≤ {config.ACCION_RSI_MAX_COMPRA}, precio > MA200, "
+        f"Entrada: RSI14 (Wilder) ≤ {config.ACCION_RSI_MAX_COMPRA}, precio > MA200, "
         f"momentum 3m ≥ {config.ACCION_MOMENTUM_MIN_3M}%, "
         f"volumen ≥ {config.ACCION_VOLUMEN_MIN_RATIO}x media 20d. "
         f"Salida: RSI14 ≥ {rsi_venta} o trailing stop {config.ACCION_TRAILING_STOP_PCT}%. "
@@ -63,6 +66,7 @@ def validar_senales(resultados_etfs: List[Dict],
 
     results = {}
     benchmarks = []
+    detalle = {}
 
     for ticker in tickers:
         try:
@@ -77,22 +81,39 @@ def validar_senales(resultados_etfs: List[Dict],
                 volumen = volumen.reindex(close.index) if volumen is not None else None
             except Exception:
                 volumen = None
+            maximos = minimos = None
+            try:
+                maximos = datos.get('High')
+                minimos = datos.get('Low')
+                if maximos is None or minimos is None:
+                    maximos = minimos = None
+                else:
+                    maximos = maximos.reindex(close.index)
+                    minimos = minimos.reindex(close.index)
+            except Exception:
+                maximos = minimos = None
         except Exception as e:
             logger.warning(f"Error de red al descargar histórico de {ticker}: {e}")
             continue
 
         try:
-            rsi = vbt.RSI.run(close, 14, ewm=True).rsi
-            ma200 = close.rolling(200).mean()
-            momentum = close.pct_change(63) * 100
+            # RSI Wilder idéntico al del bot en vivo (technical.calcular_rsi)
+            rsi = pd.Series(rsi_wilder_serie(close.values, 14), index=close.index)
+            # Misma definición que technical (calcular_ma / calcular_momentum 3m = 63 días),
+            # incluido el redondeo a 2 decimales
+            ma200 = close.rolling(200).mean().round(2)
+            momentum = (close.pct_change(63) * 100).round(2)
 
             entradas = (rsi <= config.ACCION_RSI_MAX_COMPRA) & (close > ma200) \
                 & (momentum >= config.ACCION_MOMENTUM_MIN_3M)
             if volumen is not None and not volumen.isna().all():
                 vol_media_previa = volumen.rolling(20).mean().shift(1)
-                ratio = volumen / vol_media_previa
+                # Igual que calcular_volumen_ratio: media de 20d que excluye el día actual
+                ratio = (volumen / vol_media_previa).round(2)
                 entradas = entradas & (ratio >= config.ACCION_VOLUMEN_MIN_RATIO)
             salidas = rsi >= rsi_venta
+
+            senal_entrada = entradas.fillna(False).astype(bool)  # señal del día t (para el simulador)
 
             # Ejecutar al día siguiente para evitar look-ahead
             entradas = entradas.shift(1).fillna(False).astype(bool)
@@ -127,6 +148,12 @@ def validar_senales(resultados_etfs: List[Dict],
             logger.error(f"Error en backtest de {ticker}: {e}")
             continue
 
+        try:
+            detalle[ticker] = simulador.comparar_ticker(
+                close, senal_entrada, high=maximos, low=minimos, comision=comision)
+        except Exception as e:
+            logger.warning(f"Comparación de estrategias fallida para {ticker}: {e}")
+
     if not results:
         logger.warning("Sin resultados de backtest.")
         return _resultado_vacio()
@@ -140,5 +167,25 @@ def validar_senales(resultados_etfs: List[Dict],
         "total_return": sum(r['total_return'] for r in results.values()) / n,
         "benchmark_return": float(np.mean(benchmarks)) if benchmarks else 0.0,
         "reglas": _describir_reglas(),
-        "detailed": results
+        "detailed": results,
+        "comparacion": _armar_comparacion(detalle),
     }
+
+
+def _media_metricas(lista: List[Dict[str, float]]) -> Dict[str, float]:
+    if not lista:
+        return {}
+    return {k: _finito(np.mean([m[k] for m in lista])) for k in lista[0]}
+
+
+def _armar_comparacion(detalle: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    """Media entre tickers de las métricas del simulador para cada estrategia."""
+    if not detalle:
+        return {}
+    est = simulador.ESTRATEGIAS
+    comp = {e: _media_metricas([d["completo"][e] for d in detalle.values()]) for e in est}
+    comp["fuera_de_muestra"] = {
+        e: _media_metricas([d["fuera_de_muestra"][e] for d in detalle.values()]) for e in est}
+    comp["detalle"] = {
+        t: {e: d["completo"][e] for e in est} for t, d in detalle.items()}
+    return comp

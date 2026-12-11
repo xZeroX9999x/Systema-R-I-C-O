@@ -15,7 +15,9 @@ from .config import (
     ACCION_VOLUMEN_MIN_RATIO, ACCION_SURGE_PCT_SEMANAL,
     ACCION_SURGE_RSI_MIN, ACCION_TRAILING_STOP_PCT,
     ACCION_VENTA_FASES, MERCADO_ALERTA_VT_RSI_SEMANAL,
-    MERCADO_ALERTA_VOLATILIDAD, MERCADO_ALERTA_DIST_MA200_PCT
+    MERCADO_ALERTA_VOLATILIDAD, MERCADO_ALERTA_DIST_MA200_PCT,
+    ATR_PERIODO_STOP, ATR_PERIODO_TRAILING, ATR_MULT_STOP_INICIAL,
+    ATR_MULT_TRAILING, OBJETIVO_R_PARCIAL, VENTA_PARCIAL_PCT
 )
 
 logger = logging.getLogger(__name__)
@@ -37,6 +39,34 @@ def calcular_rsi(precios: np.ndarray, periodo: int = 14) -> float:
         return 100.0
     rs = avg_gain / avg_loss
     return round(100 - (100 / (1 + rs)), 2)
+
+
+def rsi_wilder_serie(precios: np.ndarray, periodo: int = 14) -> np.ndarray:
+    """Serie de RSI Wilder en O(n): en cada i >= periodo equivale a calcular_rsi(precios[:i+1]).
+
+    NaN en los índices < periodo (calcular_rsi devolvería 50.0 por falta de datos).
+    Mismo redondeo a 2 decimales y avg_loss == 0 -> 100.0, por lo que la igualdad es exacta.
+    """
+    precios = np.asarray(precios, dtype=float)
+    n = len(precios)
+    salida = np.full(n, np.nan)
+    if n < periodo + 1:
+        return salida
+    deltas = np.diff(precios)
+    ganancia = np.where(deltas > 0, deltas, 0)
+    perdida = np.where(deltas < 0, -deltas, 0)
+    avg_gain = np.mean(ganancia[:periodo])
+    avg_loss = np.mean(perdida[:periodo])
+    for i in range(periodo, n):
+        if i > periodo:
+            avg_gain = (avg_gain * (periodo - 1) + ganancia[i - 1]) / periodo
+            avg_loss = (avg_loss * (periodo - 1) + perdida[i - 1]) / periodo
+        if avg_loss == 0:
+            salida[i] = 100.0
+        else:
+            rs = avg_gain / avg_loss
+            salida[i] = round(100 - (100 / (1 + rs)), 2)
+    return salida
 
 
 def _indice_fechas(precios_diarios: np.ndarray, fechas=None) -> pd.DatetimeIndex:
@@ -271,6 +301,115 @@ def analizar_etf(simbolo: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+def calcular_atr(maximos, minimos, cierres, periodo: int = 14) -> Optional[float]:
+    """ATR de Wilder. TR = max(H-L, |H-Cprev|, |L-Cprev|); semilla = media simple
+    de los primeros `periodo` TR y luego suavizado de Wilder.
+    Si maximos o minimos es None se aproxima TR = |C - Cprev| (solo cierres).
+    Devuelve None si no hay al menos periodo+1 cierres."""
+    c = np.asarray(cierres, dtype=float)
+    if periodo < 1 or len(c) < periodo + 1:
+        return None
+    if maximos is None or minimos is None:
+        tr = np.abs(np.diff(c))
+    else:
+        h = np.asarray(maximos, dtype=float)
+        l = np.asarray(minimos, dtype=float)
+        if len(h) != len(c) or len(l) != len(c):
+            return None
+        tr = np.maximum.reduce([h[1:] - l[1:], np.abs(h[1:] - c[:-1]), np.abs(l[1:] - c[:-1])])
+    atr = float(np.mean(tr[:periodo]))
+    for valor in tr[periodo:]:
+        atr = (atr * (periodo - 1) + float(valor)) / periodo
+    if np.isnan(atr):
+        return None
+    return round(atr, 4)
+
+
+def _niveles_atr(hist: pd.DataFrame, compra: Any) -> Optional[Dict[str, Any]]:
+    """Niveles de riesgo por ATR (informativos). `hist` ya sin NaN en Close."""
+    cierres = hist["Close"].values.astype(float)
+    maximos = minimos = None
+    if "High" in hist.columns and "Low" in hist.columns:
+        maximos = np.where(np.isnan(hist["High"].values), cierres, hist["High"].values).astype(float)
+        minimos = np.where(np.isnan(hist["Low"].values), cierres, hist["Low"].values).astype(float)
+
+    atr_stop = calcular_atr(maximos, minimos, cierres, ATR_PERIODO_STOP)
+    atr_trail = calcular_atr(maximos, minimos, cierres, ATR_PERIODO_TRAILING)
+    if atr_stop is None or atr_trail is None:
+        return None
+    precio = float(cierres[-1])
+    if not precio > 0:
+        return None
+
+    stop_sug = precio - ATR_MULT_STOP_INICIAL * atr_stop
+    niveles: Dict[str, Any] = {
+        "atr_stop": atr_stop,
+        "atr_trailing": atr_trail,
+        "atr_pct": round(atr_stop / precio * 100, 2),
+        "stop_sugerido": round(stop_sug, 4),
+        "objetivo_sugerido": round(precio + OBJETIVO_R_PARCIAL * (precio - stop_sug), 4),
+        "accion_atr": None,
+    }
+
+    precio_compra = None
+    if isinstance(compra, dict):
+        try:
+            precio_compra = float(compra.get("precio_compra") or 0)
+        except (TypeError, ValueError):
+            precio_compra = None
+    if not precio_compra or precio_compra <= 0 or np.isnan(precio_compra):
+        return niveles
+
+    fecha_compra = compra.get("fecha_compra")
+    idx = hist.index.tz_localize(None) if hist.index.tz is not None else hist.index
+    cierres_desde = cierres[-min(126, len(cierres)):]  # mismo criterio que el trailing
+    atr_inicial = None
+    if fecha_compra:
+        try:
+            fc = pd.Timestamp(fecha_compra)
+            dias = np.asarray(idx.normalize())
+            mask_desde = dias >= fc
+            if mask_desde.any():
+                cierres_desde = cierres[mask_desde]
+            n = int(np.sum(dias <= fc))
+            if n > 0:
+                atr_inicial = calcular_atr(
+                    None if maximos is None else maximos[:n],
+                    None if minimos is None else minimos[:n],
+                    cierres[:n], ATR_PERIODO_STOP)
+        except Exception as e:
+            logger.warning(f"fecha de compra inválida '{fecha_compra}' para ATR: {e}")
+    aproximado = atr_inicial is None
+    if aproximado:
+        atr_inicial = atr_stop
+
+    stop_inicial = precio_compra - ATR_MULT_STOP_INICIAL * atr_inicial
+    riesgo_r = precio_compra - stop_inicial
+    objetivo = precio_compra + OBJETIVO_R_PARCIAL * riesgo_r
+    chandelier = float(np.max(cierres_desde)) - ATR_MULT_TRAILING * atr_trail
+    stop_vigente = max(stop_inicial, chandelier)
+
+    if precio <= stop_vigente:
+        accion = "SALIR (stop ATR)"
+    elif precio >= objetivo:
+        accion = f"VENDER {VENTA_PARCIAL_PCT}% (objetivo +{OBJETIVO_R_PARCIAL}R)"
+    else:
+        accion = "MANTENER"
+
+    niveles.update({
+        "precio_compra": round(precio_compra, 4),
+        "stop_inicial": round(stop_inicial, 4),
+        "atr_inicial_aproximado": bool(aproximado),
+        "riesgo_r": round(riesgo_r, 4),
+        "objetivo_parcial": round(objetivo, 4),
+        "r_actual": round((precio - precio_compra) / riesgo_r, 2) if riesgo_r > 0 else None,
+        "stop_chandelier": round(chandelier, 4),
+        "stop_vigente": round(stop_vigente, 4),
+        "accion_atr": accion,
+    })
+    return niveles
+
+
 def analizar_accion(simbolo: str, historico_compras: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
     """Acción individual: SÍ aplica RSI + momentum filter + trailing stop."""
     try:
@@ -399,6 +538,12 @@ def analizar_accion(simbolo: str, historico_compras: Optional[Dict[str, Any]] = 
             senal = "TRAILING STOP"
             razon = f"Caída de {caida_desde_max_compra}% desde el máximo posterior a la compra"
 
+        try:
+            niveles_atr = _niveles_atr(hist, compra)
+        except Exception as e:
+            logger.warning(f"{simbolo}: no se pudo calcular niveles ATR: {e}")
+            niveles_atr = None
+
         return {
             "simbolo": simbolo,
             "tipo": "ACCION",
@@ -426,6 +571,7 @@ def analizar_accion(simbolo: str, historico_compras: Optional[Dict[str, Any]] = 
             "alerta_venta": alerta_venta,
             "trailing_stop": trailing_stop,
             "caida_desde_compra": caida_desde_max_compra,
+            "niveles_atr": niveles_atr,
         }
     except Exception as e:
         logger.error(f"ERROR analizando acción {simbolo}: {e}")

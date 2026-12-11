@@ -49,6 +49,39 @@ def test_validar_senales_con_datos_sinteticos(monkeypatch):
         assert m["profit_factor"] <= backtest.PROFIT_FACTOR_MAX
 
 
+def test_validar_senales_incluye_comparacion(monkeypatch):
+    monkeypatch.setattr(backtest.vbt.YFData, "download", lambda *a, **k: _DatosSinteticos())
+    monkeypatch.setattr(backtest.config, "ACCION_RSI_MAX_COMPRA", 100)
+    monkeypatch.setattr(backtest.config, "ACCION_MOMENTUM_MIN_3M", -100)
+    monkeypatch.setattr(backtest.config, "ACCION_VOLUMEN_MIN_RATIO", 0)
+    res = backtest.validar_senales([], [], 0.0015)
+    comp = res["comparacion"]
+    for est in ("actual", "atr", "buy_hold"):
+        assert est in comp and comp[est]
+        assert est in comp["fuera_de_muestra"]
+        for v in comp[est].values():
+            assert np.isfinite(v)
+    assert set(comp["detalle"]) == set(backtest.config.ACCIONES_TACTICAS)
+    assert set(comp["detalle"][next(iter(comp["detalle"]))]) == {"actual", "atr", "buy_hold"}
+
+
+def test_resultado_vacio_incluye_comparacion():
+    assert backtest._resultado_vacio()["comparacion"] == {}
+
+
+def test_validar_senales_no_usa_vbt_rsi(monkeypatch):
+    def prohibido(*a, **k):
+        raise AssertionError("el backtest no debe usar vbt.RSI")
+
+    monkeypatch.setattr(backtest.vbt.RSI, "run", prohibido)
+    monkeypatch.setattr(backtest.vbt.YFData, "download", lambda *a, **k: _DatosSinteticos())
+    monkeypatch.setattr(backtest.config, "ACCION_RSI_MAX_COMPRA", 100)
+    monkeypatch.setattr(backtest.config, "ACCION_MOMENTUM_MIN_3M", -100)
+    monkeypatch.setattr(backtest.config, "ACCION_VOLUMEN_MIN_RATIO", 0)
+    res = backtest.validar_senales([], [], 0.0015)
+    assert set(res["detailed"]) == set(backtest.config.ACCIONES_TACTICAS)
+
+
 def test_validar_senales_sin_datos_devuelve_resultado_vacio(monkeypatch):
     def sin_red(*a, **k):
         raise RuntimeError("sin red")
