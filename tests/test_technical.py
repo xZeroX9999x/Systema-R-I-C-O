@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -160,6 +162,101 @@ def test_trailing_stop_false_con_posicion_sin_caida(monkeypatch):
     compras = {"XYZ": {"fecha_compra": df.index[50].strftime("%Y-%m-%d")}}
     r = technical.analizar_accion("XYZ", compras)
     assert not r["trailing_stop"]
+
+
+# ---------------------------------------------------------------------------
+# ATR y niveles_atr
+# ---------------------------------------------------------------------------
+def test_calcular_atr_con_high_low_a_mano():
+    # TR1 = max(2, 2, 0) = 2 ; TR2 = max(2, 1, 1) = 2 ; semilla (periodo 2) = 2
+    c = [10, 11, 12]
+    h = [10, 12, 13]
+    l = [10, 10, 11]
+    assert technical.calcular_atr(h, l, c, 2) == 2.0
+    # TR3 = max(1, 1, 0) = 1 con c=[..,12,12], h=13, l=12 -> (2*1 + 1)/2 = 1.5
+    assert technical.calcular_atr(h + [13], l + [12], c + [12], 2) == 1.5
+
+
+def test_calcular_atr_aproximacion_solo_cierres():
+    # TR = |dC| = [1, 1, 1, 2] ; semilla 1 ; (1+1)/2 = 1 ; (1+2)/2 = 1.5
+    assert technical.calcular_atr(None, None, [10, 11, 12, 11, 13], 2) == 1.5
+
+
+def test_calcular_atr_pocos_datos_devuelve_none():
+    assert technical.calcular_atr(None, None, [10, 11], 2) is None
+    assert technical.calcular_atr(None, None, [10, 11, 12], 14) is None
+
+
+CLAVES_ANTIGUAS = {
+    "simbolo", "tipo", "precio", "rsi", "rsi_semanal", "rsi_mensual", "momentum_3m",
+    "momentum_6m", "momentum_12m", "ma20", "ma50", "ma200", "volatilidad", "vol_ratio",
+    "tendencia", "max_52", "distancia_max", "distancia_ma200", "surge_semanal", "score",
+    "senal", "razon", "circuit_breaker", "alerta_venta", "trailing_stop", "caida_desde_compra",
+}
+
+
+def test_niveles_atr_sin_posicion(monkeypatch):
+    _falso_ticker(monkeypatch, _hist(np.linspace(100.0, 200.0, 252)))
+    r = technical.analizar_accion("XYZ")
+    n = r["niveles_atr"]
+    assert n is not None
+    assert n["atr_stop"] > 0 and n["atr_trailing"] > 0 and n["atr_pct"] > 0
+    assert n["stop_sugerido"] < r["precio"] < n["objetivo_sugerido"]
+    assert n["accion_atr"] is None
+    assert "precio_compra" not in n and "stop_vigente" not in n
+    json.dumps(n)
+
+
+def test_claves_antiguas_no_cambian_con_niveles_atr(monkeypatch):
+    df = _hist(np.linspace(100.0, 200.0, 252))
+    _falso_ticker(monkeypatch, df)
+    sin = technical.analizar_accion("XYZ")
+    con = technical.analizar_accion(
+        "XYZ", {"XYZ": {"fecha_compra": df.index[50].strftime("%Y-%m-%d"), "precio_compra": 120.0}})
+    assert set(sin) - {"niveles_atr"} == CLAVES_ANTIGUAS
+    for k in CLAVES_ANTIGUAS:
+        assert sin[k] == con[k]
+
+
+def test_niveles_atr_con_posicion_salir(monkeypatch):
+    cierres = np.r_[np.linspace(100, 200, 200), np.linspace(200, 160, 52)]
+    df = _hist(cierres)
+    _falso_ticker(monkeypatch, df)
+    compras = {"XYZ": {"fecha_compra": df.index[50].strftime("%Y-%m-%d"), "precio_compra": 110.0}}
+    n = technical.analizar_accion("XYZ", compras)["niveles_atr"]
+    assert n["accion_atr"] == "SALIR (stop ATR)"
+    assert n["stop_vigente"] == max(n["stop_inicial"], n["stop_chandelier"])
+    assert n["atr_inicial_aproximado"] is False
+    json.dumps(n)
+
+
+def test_niveles_atr_con_posicion_vender_parcial(monkeypatch):
+    df = _hist(np.linspace(100.0, 200.0, 252))
+    _falso_ticker(monkeypatch, df)
+    compras = {"XYZ": {"fecha_compra": df.index[50].strftime("%Y-%m-%d"), "precio_compra": 120.0}}
+    n = technical.analizar_accion("XYZ", compras)["niveles_atr"]
+    assert n["accion_atr"] == "VENDER 33% (objetivo +2.0R)"
+    assert n["r_actual"] >= 2.0
+    assert n["objetivo_parcial"] == pytest.approx(120.0 + 2.0 * n["riesgo_r"], abs=1e-3)
+
+
+def test_niveles_atr_con_posicion_mantener(monkeypatch):
+    df = _hist(np.linspace(100.0, 200.0, 252))
+    _falso_ticker(monkeypatch, df)
+    compras = {"XYZ": {"fecha_compra": df.index[-1].strftime("%Y-%m-%d"), "precio_compra": 200.0}}
+    n = technical.analizar_accion("XYZ", compras)["niveles_atr"]
+    assert n["accion_atr"] == "MANTENER"
+    assert n["stop_vigente"] < 200.0 < n["objetivo_parcial"]
+
+
+def test_niveles_atr_usa_high_low_si_existen(monkeypatch):
+    cierres = np.linspace(100.0, 200.0, 252)
+    df = _hist(cierres)
+    df["High"] = cierres + 2
+    df["Low"] = cierres - 2
+    _falso_ticker(monkeypatch, df)
+    n = technical.analizar_accion("XYZ")["niveles_atr"]
+    assert n["atr_stop"] > 3.5  # rango diario ~4 frente a ~0.4 solo con cierres
 
 
 def test_analizar_accion_con_pocos_datos_devuelve_none(monkeypatch):

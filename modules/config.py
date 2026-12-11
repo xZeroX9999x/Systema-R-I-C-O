@@ -105,6 +105,14 @@ ACCION_SURGE_PCT_SEMANAL = 15.0
 ACCION_SURGE_RSI_MIN = 70
 ACCION_TRAILING_STOP_PCT = 15.0
 
+# Niveles de riesgo por ATR (solo informativos; no alteran la señal)
+ATR_PERIODO_STOP = 14        # ATR del stop inicial
+ATR_PERIODO_TRAILING = 22    # ATR del stop chandelier
+ATR_MULT_STOP_INICIAL = 2.0  # stop inicial = compra - 2 x ATR
+ATR_MULT_TRAILING = 3.0      # chandelier = máximo - 3 x ATR
+OBJETIVO_R_PARCIAL = 2.0     # objetivo de venta parcial en múltiplos de R
+VENTA_PARCIAL_PCT = 33       # % a vender al alcanzar el objetivo
+
 ACCION_VENTA_FASES = {
     "FASE_1": {"rsi": 72, "vender_pct": 25, "etiqueta": "Reducir 25% — RSI caliente"},
     "FASE_2": {"rsi": 78, "vender_pct": 35, "etiqueta": "Reducir 35% — RSI sobrecalentado"},
