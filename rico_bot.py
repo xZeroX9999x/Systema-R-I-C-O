@@ -114,19 +114,21 @@ def main():
     logger.info(f"Backtest: Sharpe {backtest_results['sharpe']:.2f} | Max DD {backtest_results['max_drawdown']:.1%}")
     comp = backtest_results.get('comparacion') or {}
     if comp:
-        for etiqueta, clave in (("actual", "actual"), ("atr", "atr"), ("buy&hold", "buy_hold")):
-            m = comp.get(clave)
+        nombres = ("actual", "atr", "e1_retroceso", "e2_fuerza", "e3_retroceso_fuerza",
+                   "s1_tendencia", "buy_hold")
+        for nombre in nombres:
+            m = comp.get(nombre)
             if m:
                 logger.info(
-                    f"Backtest: [{etiqueta}] ret {m['total_return']:.1%} | Sharpe {m['sharpe']:.2f} | "
-                    f"DD {m['max_drawdown']:.1%} | win {m['win_rate']:.0%} | "
-                    f"PF {m['profit_factor']:.2f} | ops {m['operaciones']:.0f}")
+                    f"Backtest: [{nombre}] ret {m['total_return']:.1%} | Sharpe {m['sharpe']:.2f} | "
+                    f"DD {m['max_drawdown']:.1%} | PF {m['profit_factor']:.2f} | "
+                    f"ops {m['operaciones']:.0f} | expo {m['exposicion']:.0%}")
         oos = comp.get('fuera_de_muestra') or {}
         if oos:
             logger.info(
                 "Backtest: [último año] "
-                + " / ".join(f"{e} {oos.get(k, {}).get('total_return', 0.0):.1%}"
-                             for e, k in (("actual", "actual"), ("atr", "atr"), ("b&h", "buy_hold"))))
+                + " / ".join(f"{nombre} {oos[nombre]['total_return']:.1%}"
+                             for nombre in nombres if oos.get(nombre)))
 
     # 6. Asignación por volatilidad targeting y motor de decisión
     logger.info("Calculando asignación por volatilidad...")

@@ -68,6 +68,16 @@ def validar_senales(resultados_etfs: List[Dict],
     benchmarks = []
     detalle = {}
 
+    # VT una sola vez (fuerza relativa de las variantes e2/e3); si falla se omiten
+    vt_close = None
+    try:
+        vt_datos = vbt.YFData.download("VT", period='5y')
+        vt_c = vt_datos.get('Close')
+        if vt_c is not None and not vt_c.empty:
+            vt_close = vt_c.dropna()
+    except Exception as e:
+        logger.warning(f"No se pudo descargar VT; se omiten variantes de fuerza relativa: {e}")
+
     for ticker in tickers:
         try:
             datos = vbt.YFData.download(ticker, period='5y')
@@ -150,7 +160,8 @@ def validar_senales(resultados_etfs: List[Dict],
 
         try:
             detalle[ticker] = simulador.comparar_ticker(
-                close, senal_entrada, high=maximos, low=minimos, comision=comision)
+                close, senal_entrada, high=maximos, low=minimos, comision=comision,
+                vt_close=vt_close)
         except Exception as e:
             logger.warning(f"Comparación de estrategias fallida para {ticker}: {e}")
 
@@ -182,10 +193,18 @@ def _armar_comparacion(detalle: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
     """Media entre tickers de las métricas del simulador para cada estrategia."""
     if not detalle:
         return {}
-    est = simulador.ESTRATEGIAS
-    comp = {e: _media_metricas([d["completo"][e] for d in detalle.values()]) for e in est}
-    comp["fuera_de_muestra"] = {
-        e: _media_metricas([d["fuera_de_muestra"][e] for d in detalle.values()]) for e in est}
+    est = simulador.ESTRATEGIAS + simulador.VARIANTES
+    # Cada estrategia se promedia solo con los tickers que la tienen (e2/e3 requieren VT)
+    comp = {}
+    for e in est:
+        lista = [d["completo"][e] for d in detalle.values() if e in d["completo"]]
+        if lista:
+            comp[e] = _media_metricas(lista)
+    comp["fuera_de_muestra"] = {}
+    for e in est:
+        lista = [d["fuera_de_muestra"][e] for d in detalle.values() if e in d["fuera_de_muestra"]]
+        if lista:
+            comp["fuera_de_muestra"][e] = _media_metricas(lista)
     comp["detalle"] = {
-        t: {e: d["completo"][e] for e in est} for t, d in detalle.items()}
+        t: {e: d["completo"][e] for e in est if e in d["completo"]} for t, d in detalle.items()}
     return comp

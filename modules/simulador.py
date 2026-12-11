@@ -26,6 +26,35 @@ logger = logging.getLogger(__name__)
 PROFIT_FACTOR_MAX = 10.0
 DIAS_ANIO = 252
 ESTRATEGIAS = ("actual", "atr", "buy_hold")
+# Variantes de entrada/salida (backtest comparativo; no usadas en vivo)
+VARIANTES = ("e1_retroceso", "e2_fuerza", "e3_retroceso_fuerza", "s1_tendencia")
+SALIDAS = ("rsi", "tendencia")
+
+
+def entradas_retroceso(close: pd.Series) -> pd.Series:
+    """Variante e1: close>MA200, MA50>MA200, cierre entre 5% y 15% bajo el máximo de cierres
+    de los últimos 63 días y RSI Wilder entre 35 y 55. Señal del día t usa solo datos hasta t."""
+    close = close.dropna().astype(float)
+    ma200 = close.rolling(200).mean()
+    ma50 = close.rolling(int(config.E1_MA_RAPIDA)).mean()
+    maximo = close.rolling(int(config.E1_VENTANA_MAXIMO)).max()
+    caida = (maximo - close) / maximo * 100.0
+    rsi = pd.Series(rsi_wilder_serie(close.values, 14), index=close.index)
+    sen = ((close > ma200) & (ma50 > ma200)
+           & (caida >= config.E1_RETROCESO_MIN_PCT) & (caida <= config.E1_RETROCESO_MAX_PCT)
+           & (rsi >= config.E1_RSI_MIN) & (rsi <= config.E1_RSI_MAX))
+    return sen.fillna(False).astype(bool)
+
+
+def fuerza_relativa(close: pd.Series, vt_close: pd.Series) -> pd.Series:
+    """True si el retorno a 126 días del ticker supera al de VT (alineado por fecha).
+    Días sin dato de VT (o sin historia suficiente) -> False. Solo usa datos hasta t."""
+    close = close.dropna().astype(float)
+    vt = vt_close.dropna().astype(float)
+    dias = int(config.FUERZA_REL_DIAS)
+    ret = close.pct_change(dias)
+    ret_vt = vt.pct_change(dias).reindex(close.index)
+    return (ret > ret_vt).fillna(False).astype(bool)
 
 
 def _finito(valor, tope: float = None) -> float:
@@ -82,12 +111,17 @@ def simular(close: pd.Series,
             low: Optional[pd.Series] = None,
             comision: float = 0.0015,
             capital: float = None,
-            ma200: Optional[pd.Series] = None) -> Dict[str, Any]:
+            ma200: Optional[pd.Series] = None,
+            salida: str = "rsi") -> Dict[str, Any]:
     """Simula una estrategia. `entradas` = señal booleana del día t (compra en t+1).
     Para "buy_hold" se ignora `entradas` y se compra al primer cierre con MA200 válida.
+    `salida`: "rsi" (por defecto) o "tendencia" (solo en "actual": vende al cierre siguiente
+    tras N cierres seguidos bajo MA200, sin salida por RSI; el trailing se mantiene).
     Devuelve {"equity": Series, "invertido": Series[bool], "operaciones": [dict, ...]}."""
     if estrategia not in ESTRATEGIAS:
         raise ValueError(f"Estrategia desconocida: {estrategia}")
+    if salida not in SALIDAS:
+        raise ValueError(f"Modo de salida desconocido: {salida}")
     close = close.dropna().astype(float)
     n = len(close)
     capital = float(config.APORTE_ACCIONES_MENSUAL if capital is None else capital)
@@ -127,6 +161,14 @@ def simular(close: pd.Series,
     es_atr = estrategia == "atr"
     rsi = rsi_wilder_serie(c, 14)
     rsi_umbral = float(config.ATR_RSI_SALIDA if es_atr else config.ACCION_VENTA_FASES["FASE_1"]["rsi"])
+    por_tendencia = salida == "tendencia"
+    senal_salida = np.zeros(n, dtype=bool)
+    if por_tendencia:
+        ma = (close.rolling(200).mean() if ma200 is None else ma200.reindex(idx)).values.astype(float)
+        bajo = np.where(np.isnan(ma), False, c < ma)
+        k = int(config.S1_DIAS_BAJO_MA200)
+        for j in range(k - 1, n):
+            senal_salida[j] = bool(bajo[j - k + 1:j + 1].all())
     sen = np.zeros(n, dtype=bool)
     if entradas is not None:
         sen = entradas.reindex(idx).fillna(False).astype(bool).values
@@ -176,7 +218,7 @@ def simular(close: pd.Series,
 
         # 2) ejecución al cierre de órdenes decididas ayer
         if qty > 0 and pend_salida:
-            vender(i, qty, c[i], "rsi")
+            vender(i, qty, c[i], "tendencia" if por_tendencia else "rsi")
         elif qty == 0 and pend_entrada:
             if es_atr and not np.isnan(atr_senal) and atr_senal > 0:
                 stop_ini = c[i] - float(config.ATR_MULT_STOP_INICIAL) * atr_senal
@@ -204,7 +246,10 @@ def simular(close: pd.Series,
         invertido[i] = qty > 0
         if qty > 0:
             max_cierre = max(max_cierre, c[i])
-            pend_salida = bool(not np.isnan(rsi[i]) and rsi[i] >= rsi_umbral)
+            if por_tendencia:
+                pend_salida = bool(senal_salida[i])
+            else:
+                pend_salida = bool(not np.isnan(rsi[i]) and rsi[i] >= rsi_umbral)
         elif sen[i]:
             pend_entrada = True
             atr_senal = atr_ini[i]
@@ -255,13 +300,28 @@ def metricas(resultado: Dict[str, Any], ultimos: Optional[int] = None) -> Dict[s
 
 def comparar_ticker(close: pd.Series, entradas: pd.Series,
                     high: Optional[pd.Series] = None, low: Optional[pd.Series] = None,
-                    comision: float = 0.0015, capital: float = None) -> Dict[str, Any]:
-    """Corre las 3 estrategias para un ticker. Devuelve
-    {"completo": {estrategia: métricas}, "fuera_de_muestra": {estrategia: métricas}}."""
+                    comision: float = 0.0015, capital: float = None,
+                    vt_close: Optional[pd.Series] = None) -> Dict[str, Any]:
+    """Corre las 3 estrategias y las variantes para un ticker. Devuelve
+    {"completo": {estrategia: métricas}, "fuera_de_muestra": {estrategia: métricas}}.
+    Sin `vt_close` se omiten e2_fuerza y e3_retroceso_fuerza."""
     completo, oos = {}, {}
+
+    def correr(nombre, estrategia, sen, salida="rsi"):
+        res = simular(close, estrategia, entradas=sen, high=high, low=low,
+                      comision=comision, capital=capital, salida=salida)
+        completo[nombre] = metricas(res)
+        oos[nombre] = metricas(res, ultimos=DIAS_ANIO)
+
     for est in ESTRATEGIAS:
-        res = simular(close, est, entradas=entradas, high=high, low=low,
-                      comision=comision, capital=capital)
-        completo[est] = metricas(res)
-        oos[est] = metricas(res, ultimos=DIAS_ANIO)
+        correr(est, est, entradas)
+
+    e1 = entradas_retroceso(close)
+    correr("e1_retroceso", "actual", e1)
+    if vt_close is not None:
+        fuerza = fuerza_relativa(close, vt_close)
+        ent = entradas.reindex(fuerza.index).fillna(False).astype(bool)
+        correr("e2_fuerza", "actual", ent & fuerza)
+        correr("e3_retroceso_fuerza", "actual", e1.reindex(fuerza.index).fillna(False) & fuerza)
+    correr("s1_tendencia", "actual", entradas, salida="tendencia")
     return {"completo": completo, "fuera_de_muestra": oos}

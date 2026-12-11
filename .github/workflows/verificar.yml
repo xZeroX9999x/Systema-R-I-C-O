@@ -58,7 +58,7 @@ jobs:
           python rico_bot.py 2>&1 | tee bot.txt
           codigo=${PIPESTATUS[0]}
           grep -E '^(ETF elegido|Acción:|Régimen|Alertas|Benchmark|Reserva|Despliegue de reserva|Excluidas)' bot.txt | anotar notice bot 8
-          grep -E 'Backtest:|ERROR|CRITICAL' bot.txt | anotar warning bot 5
+          grep -E 'Backtest:|ERROR|CRITICAL' bot.txt | anotar warning bot 12
           if [ "$codigo" -ne 0 ]; then
             echo "::error title=bot::rico_bot.py terminó con código $codigo"
           fi
