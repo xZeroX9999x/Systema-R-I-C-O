@@ -1,117 +1,144 @@
 # ============================================================================
-#  MÓDULO 4 — BACKTESTING VECTORIZADO (ESTABILIZADO)
+#  MÓDULO 4 — BACKTESTING VECTORIZADO DE LAS REGLAS TÁCTICAS REALES
 # ============================================================================
 
 import vectorbt as vbt
 import numpy as np
 import logging
 from typing import Dict, List, Any
-from modules.config import load_settings
+from modules import config
 
 logger = logging.getLogger(__name__)
 
-def validar_senales(resultados_etfs: List[Dict], 
+
+# Tope del profit factor (sin pérdidas el valor real es infinito)
+PROFIT_FACTOR_MAX = 10.0
+
+
+def _finito(valor, tope: float = None) -> float:
+    """Convierte a float finito: NaN -> 0.0; infinito -> tope (o 0.0 si no hay tope)."""
+    try:
+        v = float(valor)
+    except (TypeError, ValueError):
+        return 0.0
+    if np.isnan(v):
+        return 0.0
+    if np.isinf(v):
+        return tope if (tope is not None and v > 0) else 0.0
+    if tope is not None:
+        v = min(v, tope)
+    return v
+
+
+def _resultado_vacio() -> Dict[str, Any]:
+    return {
+        "sharpe": 0.0,
+        "max_drawdown": 0.0,
+        "win_rate": 0.0,
+        "profit_factor": 0.0,
+        "total_return": 0.0,
+        "benchmark_return": 0.0,
+        "reglas": "",
+        "detailed": {}
+    }
+
+
+def _describir_reglas() -> str:
+    rsi_venta = config.ACCION_VENTA_FASES["FASE_1"]["rsi"]
+    return (
+        f"Entrada: RSI14 ≤ {config.ACCION_RSI_MAX_COMPRA}, precio > MA200, "
+        f"momentum 3m ≥ {config.ACCION_MOMENTUM_MIN_3M}%, "
+        f"volumen ≥ {config.ACCION_VOLUMEN_MIN_RATIO}x media 20d. "
+        f"Salida: RSI14 ≥ {rsi_venta} o trailing stop {config.ACCION_TRAILING_STOP_PCT}%. "
+        f"Ejecución al día siguiente."
+    )
+
+
+def validar_senales(resultados_etfs: List[Dict],
                     resultados_acciones: List[Dict],
                     comision: float = 0.0015) -> Dict[str, Any]:
-    """Valida las señales de estrategia dual usando backtesting vectorizado real"""
-    if not resultados_etfs and not resultados_acciones:
-        logger.error("No hay resultados de análisis para backtest. Saltando.")
-        return {
-            "sharpe": 0.0,
-            "max_drawdown": 0.0,
-            "win_rate": 0.0,
-            "profit_factor": 0.0,
-            "total_return": 0.0,
-            "detailed": {}
-        }
-    
-    tickers = [r['simbolo'] for r in resultados_etfs + resultados_acciones if r]
-    precios = {}
-    
-    # Descargar información histórica de control
+    """Backtestea las reglas reales de las acciones tácticas (5 años, ejecución a la barra siguiente)."""
+    tickers = list(config.ACCIONES_TACTICAS)
+    rsi_venta = config.ACCION_VENTA_FASES["FASE_1"]["rsi"]
+
+    results = {}
+    benchmarks = []
+
     for ticker in tickers:
         try:
-            data = vbt.YFData.download(ticker, period='5y').get('Close')
-            if data is None or data.empty:
+            datos = vbt.YFData.download(ticker, period='5y')
+            close = datos.get('Close')
+            if close is None or close.empty:
                 logger.warning(f"No se pudieron obtener datos históricos para {ticker}")
                 continue
-            precios[ticker] = data
+            close = close.dropna()
+            try:
+                volumen = datos.get('Volume')
+                volumen = volumen.reindex(close.index) if volumen is not None else None
+            except Exception:
+                volumen = None
         except Exception as e:
             logger.warning(f"Error de red al descargar histórico de {ticker}: {e}")
             continue
-    
-    if not precios:
-        logger.warning("Matriz de precios vacía. Saltando simulación vectorizada.")
-        return {
-            "sharpe": 0.0,
-            "max_drawdown": 0.0,
-            "win_rate": 0.0,
-            "profit_factor": 0.0,
-            "total_return": 0.0,
-            "detailed": {}
-        }
-    
-    senal_compra = {}
-    senal_venta = {}
-    results = {}
-    
-    for ticker in tickers:
-        if ticker not in precios:
-            continue
-            
-        close = precios[ticker]
-        rsi = vbt.RSI.run(close, 14).rsi
-        macd = vbt.MACD.run(close)
-        momentum = macd.hist
-        
-        # CORRECCIÓN: Se aplica la lógica dual unificada real (Condición + Histograma)
-        senal_compra[ticker] = (rsi < 30) & (momentum > 0)
-        senal_venta[ticker] = (rsi > 70) & (momentum < 0)
-        
-        buy_signals = senal_compra[ticker].reindex(close.index, fill_value=False)
-        sell_signals = senal_venta[ticker].reindex(close.index, fill_value=False)
-        
-        if not buy_signals.any() or not sell_signals.any():
-            continue
-            
+
         try:
+            rsi = vbt.RSI.run(close, 14, ewm=True).rsi
+            ma200 = close.rolling(200).mean()
+            momentum = close.pct_change(63) * 100
+
+            entradas = (rsi <= config.ACCION_RSI_MAX_COMPRA) & (close > ma200) \
+                & (momentum >= config.ACCION_MOMENTUM_MIN_3M)
+            if volumen is not None and not volumen.isna().all():
+                vol_media_previa = volumen.rolling(20).mean().shift(1)
+                ratio = volumen / vol_media_previa
+                entradas = entradas & (ratio >= config.ACCION_VOLUMEN_MIN_RATIO)
+            salidas = rsi >= rsi_venta
+
+            # Ejecutar al día siguiente para evitar look-ahead
+            entradas = entradas.shift(1).fillna(False).astype(bool)
+            salidas = salidas.shift(1).fillna(False).astype(bool)
+
+            if not entradas.any():
+                logger.info(f"{ticker}: sin entradas según las reglas en el periodo.")
+                continue
+
             pf = vbt.Portfolio.from_signals(
-                close=close,
-                entries=buy_signals,
-                exits=sell_signals,
+                close,
+                entradas,
+                salidas,
+                sl_stop=config.ACCION_TRAILING_STOP_PCT / 100,
+                sl_trail=True,
                 fees=comision,
-                slippage=0.001,
-                init_cash=50000
+                init_cash=config.APORTE_ACCIONES_MENSUAL,
+                freq="1D"
             )
-            
+
+            # Las métricas de operaciones viven en pf.trades; las de cartera en pf
             results[ticker] = {
-                "sharpe": float(np.nan_to_num(pf.sharpe_ratio())),
-                "max_drawdown": float(np.nan_to_num(pf.max_drawdown())),
-                "win_rate": float(np.nan_to_num(pf.win_rate())),
-                "profit_factor": float(np.nan_to_num(pf.profit_factor())),
-                "total_return": float(np.nan_to_num(pf.total_return()))
+                "sharpe": _finito(pf.sharpe_ratio()),
+                "max_drawdown": _finito(pf.max_drawdown()),
+                "win_rate": _finito(pf.trades.win_rate()),
+                "profit_factor": _finito(pf.trades.profit_factor(), tope=PROFIT_FACTOR_MAX),
+                "total_return": _finito(pf.total_return()),
+                "operaciones": int(pf.trades.count()),
             }
+            benchmarks.append(float(close.iloc[-1] / close.iloc[0] - 1))
         except Exception as e:
-            logger.error(f"Inconsistencia matemática en portfolio de {ticker}: {e}")
+            logger.error(f"Error en backtest de {ticker}: {e}")
             continue
-            
+
     if not results:
-        return {
-            "sharpe": 0.0, "max_drawdown": 0.0, "win_rate": 0.0, "profit_factor": 0.0, "total_return": 0.0, "detailed": {}
-        }
-    
-    # Consolidación geométrica promediada
-    total_return = sum(r['total_return'] for r in results.values()) / len(results)
-    sharpe = sum(r['sharpe'] for r in results.values()) / len(results)
-    max_drawdown = min(r['max_drawdown'] for r in results.values())
-    win_rate = sum(r['win_rate'] for r in results.values()) / len(results)
-    profit_factor = sum(r['profit_factor'] for r in results.values()) / len(results)
-    
+        logger.warning("Sin resultados de backtest.")
+        return _resultado_vacio()
+
+    n = len(results)
     return {
-        "sharpe": sharpe,
-        "max_drawdown": max_drawdown,
-        "win_rate": win_rate,
-        "profit_factor": profit_factor,
-        "total_return": total_return,
+        "sharpe": sum(r['sharpe'] for r in results.values()) / n,
+        "max_drawdown": min(r['max_drawdown'] for r in results.values()),
+        "win_rate": sum(r['win_rate'] for r in results.values()) / n,
+        "profit_factor": sum(r['profit_factor'] for r in results.values()) / n,
+        "total_return": sum(r['total_return'] for r in results.values()) / n,
+        "benchmark_return": float(np.mean(benchmarks)) if benchmarks else 0.0,
+        "reglas": _describir_reglas(),
         "detailed": results
     }

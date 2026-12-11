@@ -4,3 +4,6 @@ rico_bot.log
 db/
 STATE.md
 loop-constraints.md
+reporte_prueba.html
+alerta_stops_prueba.html
+.pytest_cache/

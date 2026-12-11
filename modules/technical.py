@@ -39,13 +39,23 @@ def calcular_rsi(precios: np.ndarray, periodo: int = 14) -> float:
     return round(100 - (100 / (1 + rs)), 2)
 
 
-def calcular_rsi_semanal(precios_diarios: np.ndarray, periodo: int = 14) -> float:
+def _indice_fechas(precios_diarios: np.ndarray, fechas=None) -> pd.DatetimeIndex:
+    """Índice de fechas reales (sin tz) o, si no se pasa, uno sintético de días hábiles."""
+    if fechas is not None and len(fechas) == len(precios_diarios):
+        idx = pd.DatetimeIndex(fechas)
+        if idx.tz is not None:
+            idx = idx.tz_localize(None)
+        return idx
+    return pd.date_range(end=pd.Timestamp.now(), periods=len(precios_diarios), freq='B')
+
+
+def calcular_rsi_semanal(precios_diarios: np.ndarray, periodo: int = 14, fechas=None) -> float:
     """RSI sobre cierres semanales usando resampleo correcto."""
     if len(precios_diarios) < 75:
         return 50.0
     try:
         df = pd.DataFrame({'close': precios_diarios})
-        df.index = pd.date_range(end=pd.Timestamp.now(), periods=len(df), freq='B')
+        df.index = _indice_fechas(precios_diarios, fechas)
         weekly = df['close'].resample('W-FRI').last().dropna()
         if len(weekly) < periodo + 1:
             return 50.0
@@ -55,13 +65,13 @@ def calcular_rsi_semanal(precios_diarios: np.ndarray, periodo: int = 14) -> floa
         return 50.0
 
 
-def calcular_rsi_mensual(precios_diarios: np.ndarray, periodo: int = 14) -> float:
+def calcular_rsi_mensual(precios_diarios: np.ndarray, periodo: int = 14, fechas=None) -> float:
     """RSI sobre cierres mensuales usando resampleo correcto."""
     if len(precios_diarios) < 252:
         return 50.0
     try:
         df = pd.DataFrame({'close': precios_diarios})
-        df.index = pd.date_range(end=pd.Timestamp.now(), periods=len(df), freq='B')
+        df.index = _indice_fechas(precios_diarios, fechas)
         monthly = df['close'].resample('ME').last().dropna()
         if len(monthly) < periodo + 1:
             return 50.0
@@ -151,6 +161,23 @@ def obtener_usd_clp() -> float:
     return 950.0
 
 
+def obtener_precios_actuales(tickers) -> Dict[str, float]:
+    """Último cierre por ticker. Los que fallan se omiten con un warning."""
+    precios: Dict[str, float] = {}
+    for t in tickers:
+        try:
+            data = yf.Ticker(t).history(period="5d")
+            if data is not None and not data.empty:
+                precio = float(data["Close"].iloc[-1])
+                if precio > 0 and not np.isnan(precio):
+                    precios[t] = round(precio, 4)
+                    continue
+            logger.warning(f"Sin precio actual para {t}")
+        except Exception as e:
+            logger.warning(f"Error obteniendo precio de {t}: {e}")
+    return precios
+
+
 def analizar_etf(simbolo: str) -> Optional[Dict[str, Any]]:
     """ETF diversificado: NO genera VENTA por RSI."""
     try:
@@ -172,8 +199,8 @@ def analizar_etf(simbolo: str) -> Optional[Dict[str, Any]]:
             return None
 
         rsi_diario = calcular_rsi(precios, 14)
-        rsi_semanal = calcular_rsi_semanal(precios, 14)
-        rsi_mensual = calcular_rsi_mensual(precios, 14)
+        rsi_semanal = calcular_rsi_semanal(precios, 14, hist.index)
+        rsi_mensual = calcular_rsi_mensual(precios, 14, hist.index)
 
         momentum_6m = calcular_momentum(precios, ETF_MOMENTUM_CORTO_MESES)
         momentum_12m = calcular_momentum(precios, ETF_MOMENTUM_LARGO_MESES)
@@ -265,7 +292,7 @@ def analizar_accion(simbolo: str, historico_compras: Optional[Dict[str, Any]] = 
             return None
 
         rsi_diario = calcular_rsi(precios, 14)
-        rsi_semanal = calcular_rsi_semanal(precios, 14)
+        rsi_semanal = calcular_rsi_semanal(precios, 14, hist.index)
 
         momentum_3m = calcular_momentum(precios, 3)
         momentum_6m = calcular_momentum(precios, 6)

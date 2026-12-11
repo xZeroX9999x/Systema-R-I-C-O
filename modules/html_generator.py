@@ -8,7 +8,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Dict, List, Any
 
-from .config import load_settings
+from .config import load_settings, PRESUPUESTO_MENSUAL
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +18,8 @@ def generar_html(resultados: List[Dict],
                  usd_clp: float,
                  fecha_hora: str,
                  backtest_results: Dict,
-                 contexto_llm: Dict) -> str:
+                 contexto_llm: Dict,
+                 comparacion_vt: Dict = None) -> str:
     """Genera el HTML del reporte para el email."""
     colores = {
         "DCA MENSUAL":   "#2ecc71",
@@ -66,7 +67,7 @@ def generar_html(resultados: List[Dict],
         <div class="header">
             <h1>R-I-C-O Bot v5.0</h1>
             <p>Largo plazo + Táctico — {fecha_hora}</p>
-            <p style="color:#00d4ff; font-size:12px;">USD/CLP: ${usd_clp:,.0f} | Presupuesto: {50000:,} CLP</p>
+            <p style="color:#00d4ff; font-size:12px;">USD/CLP: ${usd_clp:,.0f} | Presupuesto: {PRESUPUESTO_MENSUAL:,} CLP</p>
         </div>"""
 
     # --- Régimen de mercado ---
@@ -77,10 +78,19 @@ def generar_html(resultados: List[Dict],
         html += '<div class="alerta-verde"><b>RÉGIMEN NORMAL</b><br>DCA y tácticas funcionando según plan.</div>'
 
     # --- Backtest results ---
-    if backtest_results and backtest_results.get("sharpe", 0) > 0:
+    if backtest_results and backtest_results.get("detailed"):
+        if backtest_results.get("reglas"):
+            reglas_html = f'<p style="font-size:11px; color:#8888aa;">{backtest_results["reglas"]}</p>'
+        else:
+            reglas_html = ""
+        if "benchmark_return" in backtest_results:
+            bench_html = f'<tr><td>Comprar y mantener</td><td>{backtest_results["benchmark_return"]:.2%}</td></tr>'
+        else:
+            bench_html = ""
         html += f"""
         <div class="backtest-table">
-            <h3 style="color:#00d4ff;">Validación de Señales (Backtest)</h3>
+            <h3 style="color:#00d4ff;">Backtest de las reglas tácticas (5 años)</h3>
+            {reglas_html}
             <table>
                 <tr><th>Métrica</th><th>Valor</th></tr>
                 <tr><td>Sharpe Ratio</td><td>{backtest_results['sharpe']:.2f}</td></tr>
@@ -88,6 +98,7 @@ def generar_html(resultados: List[Dict],
                 <tr><td>Win Rate</td><td>{backtest_results['win_rate']:.2%}</td></tr>
                 <tr><td>Profit Factor</td><td>{backtest_results['profit_factor']:.2f}</td></tr>
                 <tr><td>Total Return</td><td>{backtest_results['total_return']:.2%}</td></tr>
+                {bench_html}
             </table>
         </div>"""
 
@@ -122,11 +133,58 @@ def generar_html(resultados: List[Dict],
     for acc in decision.get("acciones", []):
         html += f'<tr><td style="color:#00d4ff;"><b>{acc["simbolo"]}</b></td><td>Acción</td><td style="color:#2ecc71;"><b>{acc["monto"]:,}</b></td></tr>'
 
+    desp = decision.get("despliegue_reserva")
+    if desp:
+        html += f'<tr><td style="color:#00d4ff;"><b>{desp["simbolo"]}</b></td><td>Despliegue de reserva</td><td style="color:#2ecc71;"><b>{desp["monto"]:,}</b></td></tr>'
+
     if decision.get("reserva_cash", 0) > 0:
         html += f'<tr><td style="color:#3498db;"><b>RESERVA</b></td><td>Cash</td><td style="color:#3498db;"><b>{decision["reserva_cash"]:,}</b></td></tr>'
 
     html += f'<tr style="border-top:2px solid #00d4ff;"><td colspan="2"><b>TOTAL</b></td><td><b>{decision.get("total_asignado", 0):,} CLP</b></td></tr>'
     html += '</table></div>'
+
+    # --- Reserva ---
+    res = decision.get("reserva")
+    if res:
+        html += '<div class="resumen"><h3>Reserva</h3><table>'
+        html += f'<tr><td>Saldo previo</td><td>{res.get("saldo_previo", 0):,.0f} CLP</td></tr>'
+        html += f'<tr><td>Aporte del mes</td><td>{res.get("aporte_mes", 0):,.0f} CLP</td></tr>'
+        html += f'<tr><td>Desplegado</td><td>{res.get("desplegado", 0):,.0f} CLP</td></tr>'
+        html += f'<tr><td><b>Saldo nuevo</b></td><td><b>{res.get("saldo_nuevo", 0):,.0f} CLP</b></td></tr>'
+        html += '</table>'
+        html += (f'<p style="font-size:12px;">Regla: la reserva se despliega en VT cuando cae '
+                 f'{res.get("umbral_pct", 0)}% o más desde su máximo de 52 semanas '
+                 f'(hoy: {res.get("caida_vt_pct", 0)}%).</p>')
+        if desp:
+            html += f'<p style="font-size:12px; color:#2ecc71;">Despliegue: {desp["monto"]:,} CLP en {desp["simbolo"]}. {desp.get("razon", "")}</p>'
+        html += '</div>'
+
+    # --- Excluidas por concentración ---
+    excluidas = decision.get("excluidas_concentracion") or []
+    if excluidas:
+        html += '<div class="resumen"><h3>Excluidas por concentración</h3><table>'
+        html += '<tr><th>Símbolo</th><th>Peso actual</th><th>Peso tras compra</th><th>Tope</th></tr>'
+        for ex in excluidas:
+            html += (f'<tr><td style="color:#00d4ff;"><b>{ex["simbolo"]}</b></td>'
+                     f'<td>{ex["peso_actual_pct"]}%</td><td>{ex["peso_post_pct"]}%</td>'
+                     f'<td>{ex["tope_pct"]}%</td></tr>')
+        html += '</table></div>'
+
+    # --- ¿La estrategia supera a comprar solo VT? ---
+    if comparacion_vt:
+        cv = comparacion_vt
+        dif = cv.get("diferencia_pp", 0)
+        verbo = "suma" if dif >= 0 else "resta"
+        html += '<div class="resumen"><h3>¿La estrategia supera a comprar solo VT?</h3>'
+        html += f'<p style="font-size:11px; color:#8888aa;">Desde {cv.get("desde", "")} | Invertido: ${cv.get("invertido_usd", 0):,.2f} USD</p>'
+        html += '<table><tr><th></th><th>Valor USD</th><th>Rendimiento</th></tr>'
+        html += f'<tr><td>Estrategia</td><td>${cv.get("valor_estrategia_usd", 0):,.2f}</td><td>{cv.get("rend_estrategia_pct", 0)}%</td></tr>'
+        html += f'<tr><td>Solo VT</td><td>${cv.get("valor_solo_vt_usd", 0):,.2f}</td><td>{cv.get("rend_solo_vt_pct", 0)}%</td></tr>'
+        html += '</table>'
+        html += f'<p style="font-size:13px;"><b>La parte táctica {verbo} {abs(dif):.2f} pp</b></p>'
+        if cv.get("origen") == "recomendaciones":
+            html += '<p style="font-size:11px; color:#f39c12;">Basado en recomendaciones, no en tus operaciones reales; registra tus compras con operaciones.py</p>'
+        html += '</div>'
 
     # --- Detalle por activo ---
     html += '<h2 style="color:#00d4ff; margin-top:25px;">Detalle por Activo</h2>'
@@ -195,9 +253,32 @@ def generar_html(resultados: List[Dict],
                 <span class="ind">Surge5d: {r.get('surge_semanal', 0)}%</span>
             </div></div>"""
 
+    # --- Oportunidades Buffett ---
+    html += '<div class="resumen"><h3>Oportunidades Buffett</h3>'
+    oportunidades = decision.get("oportunidades_buffett", [])
+    if oportunidades:
+        html += '<table><tr><th>Símbolo</th><th>Precio</th><th>Valor intrínseco</th><th>Margen seg.</th><th>Score</th><th>Razón</th></tr>'
+        for op in oportunidades:
+            margen = op.get("margen_seguridad", op.get("margen", ""))
+            if isinstance(margen, (int, float)):
+                margen = f"{margen:.1f}%"  # buffett_engine ya lo entrega en porcentaje
+            html += (
+                f'<tr><td style="color:#00d4ff;"><b>{op.get("simbolo", "")}</b></td>'
+                f'<td>{op.get("precio_actual", op.get("precio", ""))}</td>'
+                f'<td>{op.get("valor_intrinseco", "")}</td>'
+                f'<td>{margen}</td>'
+                f'<td>{op.get("score_buffett", op.get("score", ""))}</td>'
+                f'<td>{op.get("razon", "")}</td></tr>'
+            )
+        html += '</table>'
+    else:
+        html += '<p style="font-size:12px;">Ninguna empresa de la lista de vigilancia cumple los criterios este mes</p>'
+    html += '</div>'
+
     # --- Contexto cualitativo ---
-    if contexto_llm and any(contexto_llm.values()):
+    if contexto_llm:
         html += '<div class="contexto-card"><h3 style="color:#00d4ff;">Contexto Cualitativo (LLM)</h3>'
+        html += '<p style="font-size:11px; color:#8888aa;">Generado por IA a partir de titulares de Yahoo Finance; puede contener errores</p>'
         for ticker, ctx in contexto_llm.items():
             html += f"""
             <div class="card">

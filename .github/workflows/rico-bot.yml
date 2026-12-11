@@ -5,10 +5,6 @@ on:
     - cron: '0 14 * * 6'
   workflow_dispatch:
 
-# ✅ BLOQUE ENV GLOBAL - Compatibilidad Node20→24 (vigente hasta otoño 2026)
-env:
-  ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: true
-
 jobs:
   analizar-portafolio:
     runs-on: ubuntu-latest
@@ -18,10 +14,10 @@ jobs:
 
     steps:
       - name: Checkout repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configurar Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
@@ -59,6 +55,16 @@ jobs:
             ls -lh db/posiciones.db
           fi
 
+      - name: Instalar dependencias de prueba
+        run: pip install -r requirements-dev.txt
+
+      # Si los tests fallan, el bot no se ejecuta y el job termina en failure
+      # (GitHub avisa por correo).
+      - name: Tests
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: pytest -q
+
       - name: Ejecutar R-I-C-O Bot v5.0
         env:
           PYTHONPATH: ${{ github.workspace }}
@@ -69,6 +75,7 @@ jobs:
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           USD_CLP_FALLBACK: ${{ secrets.USD_CLP_FALLBACK }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
           COMISION: ${{ secrets.COMISION }}
           RISK_TARGET: ${{ secrets.RISK_TARGET }}
@@ -77,7 +84,7 @@ jobs:
 
       - name: Persistir Base de Datos (v4)
         if: hashFiles('db/posiciones.db') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: posiciones-db-v5
           path: db/posiciones.db

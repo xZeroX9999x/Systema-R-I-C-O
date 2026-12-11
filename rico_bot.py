@@ -9,6 +9,7 @@
 # ============================================================================
 
 import os
+import sys
 import logging
 from datetime import datetime, timezone
 from modules import (
@@ -19,7 +20,8 @@ from modules import (
     allocation,
     context,
     decision,
-    html_generator
+    html_generator,
+    benchmark
 )
 
 # Configurar logging
@@ -31,6 +33,10 @@ def main():
     logger.info("=" * 60)
     logger.info(f"R-I-C-O Bot v5.0 — {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}")
     logger.info("=" * 60)
+
+    dry_run = os.environ.get("RICO_DRY_RUN") == "1"
+    if dry_run:
+        logger.info("MODO PRUEBA activo: sin correo ni registro de operaciones.")
 
     # 1. Configuración inicial
     logger.info("Cargando configuración...")
@@ -46,7 +52,7 @@ def main():
         logger.error(f"Error al cargar estado transaccional: {e}")
         posiciones = {}
         db_conn = None
-    historico_compras = state.get_historico_compras(posiciones, config.CSV_HISTORICO)
+    historico_compras = state.get_historico_compras(posiciones, config.CSV_HISTORICO, config.CSV_OPERACIONES)
     compra_mes = state.fecha_compra_del_mes(config.CSV_HISTORICO)
     logger.info(f"Posiciones conocidas: {sorted(historico_compras) or 'ninguna'}")
     if compra_mes:
@@ -92,7 +98,7 @@ def main():
         logger.error("No se pudo analizar ningún activo del portafolio base. Abortando.")
         if db_conn:
             db_conn.close()
-        return
+        return 1
 
     # 5. Backtesting para validación de señales
     logger.info("Validando señales con backtesting...")
@@ -105,15 +111,28 @@ def main():
 
     # 6. Asignación por volatilidad targeting y motor de decisión
     logger.info("Calculando asignación por volatilidad...")
+    # Precios actuales: los analizados + posiciones no analizadas (p. ej. ITOT)
+    precios = {r['simbolo']: r['precio'] for r in resultados_etfs + resultados_acciones if r}
+    faltantes = [t for t in historico_compras if t not in precios]
+    if faltantes:
+        precios.update(technical.obtener_precios_actuales(faltantes))
     decision_input = {
         'resultados_etfs': resultados_etfs,
         'resultados_acciones': resultados_acciones,
+        'posiciones': historico_compras,
         'historico_compras': historico_compras,
+        'precios': precios,
+        'saldo_reserva': state.saldo_reserva(config.CSV_HISTORICO),
         'usd_clp': usd_clp,
         'settings': settings,
         'compra_mes_registrada': compra_mes
     }
     decision_result = decision.ejecutar_motor(decision_input)
+
+    # Benchmark: ¿la estrategia supera a comprar solo VT?
+    comparacion_vt = benchmark.comparar_con_vt(
+        historico_compras, precios, config.CSV_HISTORICO, config.CSV_OPERACIONES
+    )
     
     # Inyección segura de oportunidades Buffett para el ecosistema global de datos
     decision_result['oportunidades_buffett'] = oportunidades_encontradas
@@ -135,15 +154,38 @@ def main():
         usd_clp,
         fecha_hora,
         backtest_results,
-        contexto_llm
+        contexto_llm,
+        comparacion_vt
     )
 
-    # 9. Enviar correo y registrar transacciones
-    logger.info("Enviando correo...")
-    email_exitoso = html_generator.enviar_correo(html, fecha_hora, settings)
-    
+    # 9. Enviar correo y registrar transacciones (o modo prueba)
+    if dry_run:
+        with open("reporte_prueba.html", "w", encoding="utf-8") as f:
+            f.write(html)
+        etf = decision_result.get('etf', {})
+        print("=== MODO PRUEBA (RICO_DRY_RUN=1) ===")
+        print(f"ETF elegido: {etf.get('simbolo')} ({etf.get('monto', 0):,} CLP)")
+        for acc in decision_result.get('acciones', []):
+            print(f"Acción: {acc.get('simbolo')} ({acc.get('monto', 0):,} CLP)")
+        print(f"Régimen: {decision_result.get('regimen', {}).get('estado')}")
+        alertas = [f"VENTA {a.get('simbolo')}" for a in decision_result.get('alertas_venta', [])]
+        alertas += [f"TRAILING STOP {t.get('simbolo')}" for t in decision_result.get('trailing_stops', [])]
+        print(f"Alertas: {', '.join(alertas) or 'ninguna'}")
+        print(f"Benchmark vs VT: {comparacion_vt or 'sin datos'}")
+        print(f"Reserva: {decision_result.get('reserva')}")
+        if decision_result.get('despliegue_reserva'):
+            print(f"Despliegue de reserva: {decision_result['despliegue_reserva']}")
+        print(f"Excluidas por concentración: {decision_result.get('excluidas_concentracion') or 'ninguna'}")
+        print("HTML guardado en reporte_prueba.html")
+        email_exitoso = True
+    else:
+        logger.info("Enviando correo...")
+        email_exitoso = html_generator.enviar_correo(html, fecha_hora, settings)
+
     # 10. Actualizar estado transaccional
-    if email_exitoso and db_conn:
+    if dry_run:
+        logger.info("Modo prueba: no se registran transacciones ni CSV/BD.")
+    elif email_exitoso and db_conn:
         try:
             logger.info("Actualizando estado transaccional...")
             state.registrar_transacciones(
@@ -175,9 +217,16 @@ def main():
     logger.info("Ejecución completada.")
     logger.info("=" * 60)
 
+    if not email_exitoso:
+        logger.error("El correo no se envió: terminando con código 1.")
+        return 1
+    return 0
+
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
+    except SystemExit:
+        raise
     except Exception as e:
         logger.critical(f"Error crítico en la ejecución del bot: {e}")
         raise
