@@ -1,0 +1,147 @@
+name: "R-I-C-O — App Android"
+
+on:
+  push:
+    paths:
+      - "android/**"
+      - "modules/technical.py"
+      - "modules/config.py"
+      - "modules/allocation.py"
+      - "modules/buscador.py"
+      - "modules/exportar.py"
+      - "tests/generar_paridad.py"
+      - "datos/ESQUEMA.md"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Instalar dependencias Python
+        run: pip install -r requirements.txt
+
+      - name: Generar datos de paridad
+        shell: bash
+        run: |
+          source .github/scripts/anotar.sh
+          if ! python tests/generar_paridad.py android/app/src/test/resources/paridad.json 2> "$RUNNER_TEMP/paridad.err"; then
+            tail -n 12 "$RUNNER_TEMP/paridad.err" | anotar error paridad 12 || true
+            echo "PARIDAD_FALLO=1" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 9.9.4
+
+      - name: Preparar firma
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            # Tolera espacios o saltos de línea colados al pegar el secret.
+            printf '%s' "$KS_B64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/rico-release.p12"
+            echo "RICO_KEYSTORE_PATH=$RUNNER_TEMP/rico-release.p12" >> "$GITHUB_ENV"
+            echo "RICO_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+            echo "RICO_KEY_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
+            echo "FIRMADO=1" >> "$GITHUB_ENV"
+            echo "::notice title=firma::Keystore cargado ($(wc -c < "$RUNNER_TEMP/rico-release.p12") bytes); el APK release se firmará."
+          else
+            echo "::warning title=firma::Falta el secret ANDROID_KEYSTORE_B64; el APK release quedará sin firmar y no se publicará Release."
+          fi
+
+      - name: Compilar y probar
+        working-directory: android
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest assembleRelease --stacktrace 2>&1 | tee gradle.txt
+
+      - name: Anotaciones
+        if: always()
+        shell: bash
+        run: |
+          source .github/scripts/anotar.sh
+          python3 - <<'PY' > "$RUNNER_TEMP/tests.txt"
+          import glob, xml.etree.ElementTree as ET
+          t = f = e = s = 0
+          fallos = []
+          for p in glob.glob("android/app/build/test-results/**/*.xml", recursive=True):
+              try:
+                  r = ET.parse(p).getroot()
+              except Exception:
+                  continue
+              for tc in r.iter("testcase"):
+                  t += 1
+                  for tag in ("failure", "error"):
+                      n = tc.find(tag)
+                      if n is not None:
+                          if tag == "failure": f += 1
+                          else: e += 1
+                          msg = (n.get("message") or n.text or "").strip().splitlines()
+                          fallos.append("%s.%s: %s" % (tc.get("classname"), tc.get("name"), msg[0] if msg else ""))
+                  if tc.find("skipped") is not None:
+                      s += 1
+          print("RESUMEN|%d pruebas, %d fallos, %d errores, %d omitidas" % (t, f, e, s))
+          for x in fallos[:10]:
+              print("FALLO|" + x)
+          PY
+          grep '^RESUMEN|' "$RUNNER_TEMP/tests.txt" | cut -d'|' -f2- | anotar notice tests-android 1 || true
+          grep '^FALLO|' "$RUNNER_TEMP/tests.txt" | cut -d'|' -f2- | anotar error test-android 10 || true
+          if [ -f android/gradle.txt ]; then
+            { grep -A5 'What went wrong' android/gradle.txt; grep -E '^e: |error:|Could not' android/gradle.txt; } | grep -v '^--$' | anotar error gradle 30 || true
+          fi
+          for a in android/app/build/outputs/apk/release/*.apk; do
+            [ -f "$a" ] && echo "$(du -h "$a" | cut -f1)  $(basename "$a")" | anotar notice apk 1 || true
+          done
+          true
+
+      - name: Fallar si la paridad no se generó
+        if: env.PARIDAD_FALLO == '1'
+        run: exit 1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
+
+      - name: Publicar Release
+        if: github.ref == 'refs/heads/main' && env.FIRMADO == '1'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MENSAJE: ${{ github.event.head_commit.message }}
+        run: |
+          N="${{ github.run_number }}"
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
+          cp "$APK" "rico-1.0.${N}.apk"
+          NOTAS="${MENSAJE:-Compilación automática}"
+          gh release create "app-v1.0.${N}" "rico-1.0.${N}.apk" \
+            --title "R-I-C-O App 1.0.${N}" \
+            --notes "$NOTAS" \
+            --target "${{ github.sha }}" \
+            --latest
+          echo "::notice title=release::https://github.com/${{ github.repository }}/releases/tag/app-v1.0.${N}"

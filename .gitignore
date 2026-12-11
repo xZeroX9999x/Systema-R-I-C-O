@@ -7,3 +7,9 @@ loop-constraints.md
 reporte_prueba.html
 alerta_stops_prueba.html
 .pytest_cache/
+android/app/src/test/resources/paridad.json
+android/**/build/
+android/.gradle/
+android/local.properties
+*.p12
+*.jks

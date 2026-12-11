@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   revisar-stops:
@@ -35,3 +35,17 @@ jobs:
           SMTP_SERVER: ${{ secrets.SMTP_SERVER }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
         run: python revisar_stops.py
+
+      - name: Guardar stops publicados
+        if: success()
+        run: |
+          if [ -f datos/stops.json ]; then
+            git config --local user.email "bot@rico.cl"
+            git config --local user.name "R-I-C-O Bot"
+            git add datos/stops.json
+            if ! git diff --cached --quiet; then
+              git commit -m "Stops automático — $(date +'%Y-%m-%d')"
+              git pull --rebase
+              git push
+            fi
+          fi

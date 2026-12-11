@@ -94,10 +94,11 @@ jobs:
 
       - name: Guardar log histórico
         run: |
-          if [ -f historico_decisiones.csv ]; then
+          if [ -f historico_decisiones.csv ] || [ -f datos/estado.json ]; then
             git config --local user.email "bot@rico.cl"
             git config --local user.name "R-I-C-O Bot"
-            git add historico_decisiones.csv
+            [ -f historico_decisiones.csv ] && git add historico_decisiones.csv
+            [ -f datos/estado.json ] && git add datos/estado.json
             git diff --cached --quiet || git commit -m "Log automático — $(date +'%Y-%m-%d %H:%M')"
             git push
           fi

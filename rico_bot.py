@@ -20,6 +20,7 @@ from modules import (
     allocation,
     context,
     decision,
+    exportar,
     html_generator,
     benchmark
 )
@@ -87,9 +88,12 @@ def main():
     from modules import buffett_engine
     
     oportunidades_encontradas = []
+    buffett_todos = []
     for simbolo in config.ACCIONES_VIGILANCIA_BUFFETT:
         logger.info(f"Escaneando métricas Buffett para {simbolo}...")
         res_buffett = buffett_engine.analizar_filosofia_buffett(simbolo)
+        if res_buffett:
+            buffett_todos.append(res_buffett)
         if res_buffett and res_buffett["senal"] == "COMPRAR OPORTUNIDAD":
             oportunidades_encontradas.append(res_buffett)
             logger.info(f"  🔥 ¡OPORTUNIDAD DETECTADA!: {res_buffett['razon']}")
@@ -158,6 +162,23 @@ def main():
         comparacion_vt
     )
 
+    # 9a. Publicar datos para la app (antes del correo; un fallo no impide el correo)
+    export_ok = True
+    try:
+        exportar.escribir_estado(
+            "datos/estado.json",
+            usd_clp=usd_clp,
+            decision=decision_result,
+            resultados=decision_result.get('resultados') or (resultados_etfs + resultados_acciones),
+            buffett=buffett_todos,
+            backtest=backtest_results,
+            comparacion_vt=comparacion_vt,
+            posiciones=historico_compras,
+        )
+    except Exception as e:
+        logger.error(f"Error exportando datos/estado.json: {e}")
+        export_ok = False
+
     # 9. Enviar correo y registrar transacciones (o modo prueba)
     if dry_run:
         with open("reporte_prueba.html", "w", encoding="utf-8") as f:
@@ -219,6 +240,9 @@ def main():
 
     if not email_exitoso:
         logger.error("El correo no se envió: terminando con código 1.")
+        return 1
+    if not export_ok:
+        logger.error("La exportación de datos/estado.json falló: terminando con código 1.")
         return 1
     return 0
 
