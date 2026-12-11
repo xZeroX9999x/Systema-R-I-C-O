@@ -31,7 +31,7 @@ const val CABECERA_OPERACIONES = "fecha,ticker,tipo,monto_clp,precio,usd_clp,not
 /** Número sin notación científica; los enteros sin ".0" (como los escribe state.py con ints). */
 fun formatearNumero(valor: Double): String {
     if (valor == Math.floor(valor) && Math.abs(valor) < 1e15) return valor.toLong().toString()
-    return BigDecimal(valor.toString()).toPlainString()
+    return BigDecimal(valor.toString()).stripTrailingZeros().toPlainString()
 }
 
 /** Parser CSV mínimo (RFC 4180): comillas dobles, comas y saltos de línea dentro de campos entrecomillados. */
