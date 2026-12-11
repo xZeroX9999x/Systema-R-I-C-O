@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
 
     steps:
       - name: Checkout repositorio
@@ -32,12 +33,19 @@ jobs:
       - name: Preparar directorio DB
         run: mkdir -p db
 
-      - name: Restaurar Base de Datos (v4)
-        uses: actions/download-artifact@v4
-        with:
-          name: posiciones-db-v5
-          path: db/
-        continue-on-error: true
+      # download-artifact@v4 sin run-id solo busca en la ejecución actual, así que nunca
+      # encontraba la BD de la semana anterior. Se descarga del último run exitoso.
+      - name: Restaurar Base de Datos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow rico-bot.yml \
+                     --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          if [ -n "$RUN_ID" ] && gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n posiciones-db-v5 -D db/; then
+            echo "BD restaurada del run $RUN_ID"
+          else
+            echo "Sin BD previa disponible; se reconstruirá desde historico_decisiones.csv"
+          fi
 
       - name: Inicializar BD si no existe
         run: |

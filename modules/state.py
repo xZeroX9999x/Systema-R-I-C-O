@@ -81,8 +81,64 @@ def load_positions(conn: sqlite3.Connection) -> Dict[str, Dict]:
     }
 
 
-def get_historico_compras(posiciones: Dict[str, Dict]) -> Dict[str, float]:
-    return {ticker: pos['precio_compra'] for ticker, pos in posiciones.items()}
+def _leer_compras_csv(csv_path: str) -> List[Dict]:
+    """Filas del histórico con monto asignado > 0 (compras recomendadas y registradas)."""
+    compras = []
+    if not os.path.exists(csv_path):
+        return compras
+    try:
+        with open(csv_path, newline='', encoding='utf-8') as f:
+            for row in csv.DictReader(f):
+                try:
+                    monto = float(row.get('monto_clp') or 0)
+                    precio = float(row.get('precio_usd') or 0)
+                except ValueError:
+                    continue
+                fecha = (row.get('fecha') or '')[:10]
+                if monto > 0 and precio > 0 and len(fecha) == 10:
+                    compras.append({'ticker': row['ticker'], 'fecha': fecha,
+                                    'monto': monto, 'precio': precio})
+    except Exception as e:
+        logger.warning(f"No se pudo leer {csv_path}: {e}")
+    return compras
+
+
+def get_historico_compras(posiciones: Dict[str, Dict],
+                          csv_path: Optional[str] = None) -> Dict[str, Dict]:
+    """
+    Precio medio y fecha de la primera compra por ticker.
+    Combina la BD SQLite con el CSV versionado en git (la BD puede no existir
+    entre ejecuciones de GitHub Actions; el CSV sí persiste). Si un ticker está
+    en ambos, manda la BD.
+    """
+    historico: Dict[str, Dict] = {}
+
+    if csv_path:
+        unidades: Dict[str, float] = {}
+        coste: Dict[str, float] = {}
+        for c in _leer_compras_csv(csv_path):
+            t = c['ticker']
+            q = c['monto'] / c['precio']   # unidades relativas: el tipo de cambio se cancela en el promedio
+            unidades[t] = unidades.get(t, 0.0) + q
+            coste[t] = coste.get(t, 0.0) + q * c['precio']
+            if t not in historico or c['fecha'] < historico[t]['fecha_compra']:
+                historico[t] = {'precio_compra': 0.0, 'fecha_compra': c['fecha']}
+        for t in historico:
+            historico[t]['precio_compra'] = round(coste[t] / unidades[t], 4)
+
+    for ticker, pos in posiciones.items():
+        historico[ticker] = {
+            'precio_compra': pos['precio_compra'],
+            'fecha_compra': (pos.get('fecha_compra') or '')[:10],
+        }
+    return historico
+
+
+def fecha_compra_del_mes(csv_path: str, hoy: Optional[datetime] = None) -> Optional[str]:
+    """Fecha (YYYY-MM-DD) de la primera compra registrada en el mes en curso, o None."""
+    mes = (hoy or datetime.utcnow()).strftime('%Y-%m')
+    fechas = sorted(c['fecha'] for c in _leer_compras_csv(csv_path) if c['fecha'].startswith(mes))
+    return fechas[0] if fechas else None
 
 
 def registrar_transacciones(

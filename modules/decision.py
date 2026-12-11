@@ -9,7 +9,8 @@ from modules.config import (
     APORTE_ETF_MENSUAL,
     APORTE_ACCIONES_MENSUAL,
     APORTE_CASH_MENSUAL,
-    ASIGNACION_ACCIONES
+    ASIGNACION_ACCIONES,
+    MONTO_MINIMO_ACCION
 )
 
 logger = logging.getLogger(__name__)
@@ -92,19 +93,24 @@ def ejecutar_motor(input_data: Dict[str, Any]) -> Dict[str, Any]:
         comprables.sort(key=lambda x: x.get("score", 0), reverse=True)
         
         monto_disponible = APORTE_ACCIONES_MENSUAL
-        
+
         # Ajustar montos según volatilidad targeting
         for i, accion in enumerate(comprables[:len(ASIGNACION_ACCIONES)]):
+            if monto_disponible < MONTO_MINIMO_ACCION:
+                break
+            # Todas las posiciones se dimensionan sobre el mismo capital base, para que
+            # la 2.ª no salga penalizada solo por ir después de la 1.ª
             monto = allocation.calcular_monto_vol_target(
                 precio=accion["precio"],
                 vol_anual_pct=accion["volatilidad"],
                 riesgo_objetivo=settings['RISK_TARGET'],
-                capital=monto_disponible
+                capital=APORTE_ACCIONES_MENSUAL
             )
-            
-            # Limitar según matriz operativa de presupuesto
-            monto = max(5000, min(monto, ASIGNACION_ACCIONES[i]))
-            
+
+            # Limitar: tope de la posición y lo que queda del presupuesto, con un mínimo operable
+            tope = min(ASIGNACION_ACCIONES[i], monto_disponible)
+            monto = round(max(MONTO_MINIMO_ACCION, min(monto, tope)))
+
             # CORRECCIÓN: Se inyectan las llaves rsi y senal solicitadas por el módulo context.py
             decision["acciones"].append({
                 "simbolo": accion["simbolo"],
@@ -127,5 +133,23 @@ def ejecutar_motor(input_data: Dict[str, Any]) -> Dict[str, Any]:
         decision["reserva_cash"]
     )
     decision["sobrante"] = (APORTE_ETF_MENSUAL + APORTE_ACCIONES_MENSUAL + APORTE_CASH_MENSUAL) - decision["total_asignado"]
-    
+
+    # 7. El presupuesto es mensual y el bot corre cada semana: si este mes ya se
+    #    registró la compra, el reporte queda solo informativo (alertas incluidas).
+    compra_mes = input_data.get('compra_mes_registrada')
+    if compra_mes:
+        decision["sugerencia_sin_presupuesto"] = {
+            "etf": decision["etf"],
+            "acciones": decision["acciones"],
+        }
+        decision["etf"] = {"simbolo": None, "monto": 0, "razon": "Compra del mes ya registrada"}
+        decision["acciones"] = []
+        decision["reserva_cash"] = 0
+        decision["total_asignado"] = 0
+        decision["sobrante"] = 0
+        decision["mensaje"] = (
+            f"La compra de este mes ya se registró el {compra_mes}. "
+            f"Este reporte es solo de seguimiento: no hay nuevo aporte hasta el próximo mes."
+        )
+
     return decision

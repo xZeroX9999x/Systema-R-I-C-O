@@ -8,6 +8,11 @@ import pandas as pd
 import logging
 from typing import Dict, Any, Optional, List
 
+from modules.config import (
+    BUFFETT_CRECIMIENTO, BUFFETT_ANOS_PROYECCION,
+    BUFFETT_TASA_DESCUENTO, BUFFETT_CRECIMIENTO_TERMINAL
+)
+
 logger = logging.getLogger(__name__)
 
 def analizar_filosofia_buffett(simbolo: str) -> Optional[Dict[str, Any]]:
@@ -36,11 +41,18 @@ def analizar_filosofia_buffett(simbolo: str) -> Optional[Dict[str, Any]]:
             gross_profit = financials.loc['Gross Profit'].iloc[0]
             
             equity = balance_sheet.loc['Stockholders Equity'].iloc[0]
-            # Manejar si la deuda total no está consolidada explícitamente
-            total_debt = 0.0
-            for debt_key in ['Total Debt', 'Long Term Debt', 'Commercial Paper']:
-                if debt_key in balance_sheet.index:
-                    total_debt += balance_sheet.loc[debt_key].iloc[0]
+            # 'Total Debt' ya incluye largo plazo y papel comercial: sumarlos lo contaba dos veces
+            def _bs(key: str) -> float:
+                if key in balance_sheet.index:
+                    v = balance_sheet.loc[key].iloc[0]
+                    return 0.0 if pd.isna(v) else float(v)
+                return 0.0
+
+            if 'Total Debt' in balance_sheet.index and not pd.isna(balance_sheet.loc['Total Debt'].iloc[0]):
+                total_debt = _bs('Total Debt')
+            else:
+                total_debt = _bs('Long Term Debt') + _bs('Current Debt') + _bs('Commercial Paper')
+            caja = _bs('Cash Cash Equivalents And Short Term Investments') or _bs('Cash And Cash Equivalents')
                     
             free_cash_flow = cashflow.loc['Free Cash Flow'].iloc[0] if 'Free Cash Flow' in cashflow.index else None
             if free_cash_flow is None:
@@ -84,17 +96,26 @@ def analizar_filosofia_buffett(simbolo: str) -> Optional[Dict[str, Any]]:
         if not shares_outstanding or free_cash_flow <= 0:
             return None
             
-        # Proyección conservadora: crecimiento del 5% anualizado por 10 años, descontado al 10%
-        tasa_crecimiento = 0.05
-        tasa_descuento = 0.10
+        # DCF en dos etapas: N años creciendo a tasa_crecimiento + valor terminal
+        # (Gordon) creciendo a perpetuidad a g_terminal; todo descontado a tasa_descuento.
+        # Sin valor terminal se ignoraba todo el flujo posterior al año 10 y el valor
+        # intrínseco salía en torno a la mitad del real.
+        tasa_crecimiento = BUFFETT_CRECIMIENTO
+        tasa_descuento = BUFFETT_TASA_DESCUENTO
+        g_terminal = BUFFETT_CRECIMIENTO_TERMINAL
         valor_presente_fcf = 0.0
         fcf_proyectado = free_cash_flow
-        
-        for _ in range(10):
+
+        for anio in range(1, BUFFETT_ANOS_PROYECCION + 1):
             fcf_proyectado *= (1 + tasa_crecimiento)
-            valor_presente_fcf += fcf_proyectado / ((1 + tasa_descuento) ** (_ + 1))
-            
-        valor_intrinseco_empresa = valor_presente_fcf
+            valor_presente_fcf += fcf_proyectado / ((1 + tasa_descuento) ** anio)
+
+        valor_terminal = fcf_proyectado * (1 + g_terminal) / (tasa_descuento - g_terminal)
+        vp_terminal = valor_terminal / ((1 + tasa_descuento) ** BUFFETT_ANOS_PROYECCION)
+
+        # El FCF pertenece a toda la empresa: para llegar al valor del accionista
+        # se resta la deuda y se suma la caja.
+        valor_intrinseco_empresa = valor_presente_fcf + vp_terminal - total_debt + caja
         valor_intrinseco_accion = round(valor_intrinseco_empresa / shares_outstanding, 2)
         
         # Calcular Margen de Seguridad Real (%)

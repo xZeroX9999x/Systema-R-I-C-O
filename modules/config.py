@@ -80,7 +80,10 @@ PRESUPUESTO_MENSUAL = 50000
 APORTE_ETF_MENSUAL = 30000
 APORTE_ACCIONES_MENSUAL = 17500
 APORTE_CASH_MENSUAL = 2500
-ASIGNACION_ACCIONES = [12500, 5000]
+# Tope por acción según prioridad (1.ª, 2.ª). La 2.ª además queda limitada por lo que
+# dejó la 1.ª, así que la volatilidad decide el reparto dentro de APORTE_ACCIONES_MENSUAL.
+ASIGNACION_ACCIONES = [12500, 10000]
+MONTO_MINIMO_ACCION = 5000
 
 # Parámetros ETFs (largo plazo)
 ETF_MOMENTUM_CORTO_MESES = 6
@@ -101,6 +104,15 @@ ACCION_VENTA_FASES = {
     "FASE_2": {"rsi": 78, "vender_pct": 35, "etiqueta": "Reducir 35% — RSI sobrecalentado"},
     "FASE_3": {"rsi": 85, "vender_pct": 50, "etiqueta": "Reducir 50% — RSI extremo"},
 }
+
+# Histórico de decisiones (se versiona en git; fuente de verdad de compras previas)
+CSV_HISTORICO = "historico_decisiones.csv"
+
+# Valoración Buffett (DCF de flujo de caja libre)
+BUFFETT_CRECIMIENTO = 0.05        # crecimiento anual del FCF durante la proyección
+BUFFETT_ANOS_PROYECCION = 10
+BUFFETT_TASA_DESCUENTO = 0.10
+BUFFETT_CRECIMIENTO_TERMINAL = 0.025  # crecimiento perpetuo tras la proyección (< tasa de descuento)
 
 # Régimen de mercado
 MERCADO_ALERTA_VT_RSI_SEMANAL = 78
