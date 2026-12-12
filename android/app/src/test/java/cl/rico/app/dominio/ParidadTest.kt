@@ -325,7 +325,7 @@ class ParidadTest {
     fun atrSinHighLowUsaDiferenciaDeCierres() {
         val c = doubleArrayOf(10.0, 11.0, 12.0, 11.0)
         assertEquals(1.0, calcularAtr(null, null, c, 2)!!, 1e-12)
-        assertEquals(null, calcularAtr(null, null, c, 3))
+        assertEquals(null, calcularAtr(null, null, c, 4))   // 4 cierres < periodo + 1 = 5
     }
 
     @Test
