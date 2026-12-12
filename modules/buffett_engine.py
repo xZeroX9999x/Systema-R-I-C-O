@@ -10,10 +10,92 @@ from typing import Dict, Any, Optional, List
 
 from modules.config import (
     BUFFETT_CRECIMIENTO, BUFFETT_ANOS_PROYECCION,
-    BUFFETT_TASA_DESCUENTO, BUFFETT_CRECIMIENTO_TERMINAL
+    BUFFETT_TASA_DESCUENTO, BUFFETT_CRECIMIENTO_TERMINAL, BUFFETT_ANOS_FCF_MEDIO
 )
 
 logger = logging.getLogger(__name__)
+
+class _MetricaFaltante(Exception):
+    def __init__(self, nombre: str, df: pd.DataFrame):
+        super().__init__(nombre)
+        self.nombre = nombre
+        self.df = df
+
+
+def _norm(nombre: Any) -> str:
+    return str(nombre).lower().replace(' ', '').replace('-', '').replace('_', '')
+
+
+def _fila(df: pd.DataFrame, *nombres: str) -> Optional[pd.Series]:
+    """Busca una fila por nombre normalizado, probando los nombres en orden."""
+    indice = {}
+    for original in df.index:
+        indice.setdefault(_norm(original), original)
+    for nombre in nombres:
+        clave = indice.get(_norm(nombre))
+        if clave is not None:
+            fila = df.loc[clave]
+            if isinstance(fila, pd.DataFrame):  # índice duplicado
+                fila = fila.iloc[0]
+            return fila
+    return None
+
+
+def _ultimo(serie: Optional[pd.Series]) -> Optional[float]:
+    """Primer valor no-NaN en el orden de columnas (más reciente primero)."""
+    if serie is None:
+        return None
+    validos = serie.dropna()
+    return validos.iloc[0] if len(validos) else None
+
+
+def _requerida(df: pd.DataFrame, *nombres: str) -> float:
+    valor = _ultimo(_fila(df, *nombres))
+    if valor is None:
+        raise _MetricaFaltante(nombres[0], df)
+    return valor
+
+
+def _fcf_normalizado(cashflow: pd.DataFrame) -> float:
+    """Media del FCF de los últimos BUFFETT_ANOS_FCF_MEDIO años disponibles (no-NaN).
+
+    Por año: 'Free Cash Flow' o, si falta, OCF - |capex| (proxy de Owner Earnings).
+    """
+    fcf_fila = _fila(cashflow, 'Free Cash Flow')
+    ocf_fila = _fila(cashflow, 'Operating Cash Flow',
+                     'Cash Flow From Continuing Operating Activities')
+    if fcf_fila is None and ocf_fila is None:
+        raise _MetricaFaltante('Operating Cash Flow', cashflow)
+    capex_fila = _fila(cashflow, 'Capital Expenditure')
+
+    valores: List[float] = []
+    for col in cashflow.columns:  # más reciente primero
+        v = fcf_fila[col] if fcf_fila is not None else float('nan')
+        if pd.isna(v) and ocf_fila is not None and not pd.isna(ocf_fila[col]):
+            capex = capex_fila[col] if capex_fila is not None else float('nan')
+            v = ocf_fila[col] - (0.0 if pd.isna(capex) else abs(capex))
+        if not pd.isna(v):
+            valores.append(float(v))
+        if len(valores) >= BUFFETT_ANOS_FCF_MEDIO:
+            break
+    if not valores:
+        raise _MetricaFaltante('Free Cash Flow', cashflow)
+    return sum(valores) / len(valores)
+
+
+def _acciones_en_circulacion(ticker: Any, balance_sheet: pd.DataFrame, simbolo: str) -> Optional[float]:
+    """sharesOutstanding de info; si falla o falta, respaldo desde el balance."""
+    try:
+        acciones = ticker.info.get('sharesOutstanding')
+    except Exception as e:
+        logger.warning(f"Filtro Buffett: {simbolo} ticker.info falló ({e}); "
+                       f"se intenta el balance para las acciones.")
+        acciones = None
+    if acciones:
+        return acciones
+    respaldo = _ultimo(_fila(balance_sheet, 'Ordinary Shares Number', 'Share Issued'))
+    return float(respaldo) if respaldo else None
+
 
 def analizar_filosofia_buffett(simbolo: str) -> Optional[Dict[str, Any]]:
     """
@@ -35,34 +117,31 @@ def analizar_filosofia_buffett(simbolo: str) -> Optional[Dict[str, Any]]:
         # Extraer variables clave del último año con manejo robusto de nombres de filas
         try:
             # Soporte para variaciones de nombres en el índice de yfinance
-            revenue = financials.loc['Total Revenue'].iloc[0]
-            net_income = financials.loc['Net Income'].iloc[0]
-            operating_income = financials.loc['Operating Income'].iloc[0]
-            gross_profit = financials.loc['Gross Profit'].iloc[0]
-            
-            equity = balance_sheet.loc['Stockholders Equity'].iloc[0]
-            # 'Total Debt' ya incluye largo plazo y papel comercial: sumarlos lo contaba dos veces
-            def _bs(key: str) -> float:
-                if key in balance_sheet.index:
-                    v = balance_sheet.loc[key].iloc[0]
-                    return 0.0 if pd.isna(v) else float(v)
-                return 0.0
+            revenue = _requerida(financials, 'Total Revenue', 'Operating Revenue')
+            net_income = _requerida(financials, 'Net Income', 'Net Income Common Stockholders')
+            operating_income = _requerida(financials, 'Operating Income')
+            gross_profit = _requerida(financials, 'Gross Profit')
 
-            if 'Total Debt' in balance_sheet.index and not pd.isna(balance_sheet.loc['Total Debt'].iloc[0]):
-                total_debt = _bs('Total Debt')
+            equity = _requerida(balance_sheet, 'Stockholders Equity', 'Common Stock Equity',
+                                'Total Equity Gross Minority Interest')
+            # 'Total Debt' ya incluye largo plazo y papel comercial: sumarlos lo contaba dos veces
+            def _bs(*keys: str) -> float:
+                v = _ultimo(_fila(balance_sheet, *keys))
+                return 0.0 if v is None else float(v)
+
+            deuda_total = _ultimo(_fila(balance_sheet, 'Total Debt'))
+            if deuda_total is not None:
+                total_debt = float(deuda_total)
             else:
                 total_debt = _bs('Long Term Debt') + _bs('Current Debt') + _bs('Commercial Paper')
             caja = _bs('Cash Cash Equivalents And Short Term Investments') or _bs('Cash And Cash Equivalents')
-                    
-            free_cash_flow = cashflow.loc['Free Cash Flow'].iloc[0] if 'Free Cash Flow' in cashflow.index else None
-            if free_cash_flow is None:
-                # Proxy alternativo de Owner Earnings si no viene la fila explícita
-                operating_cash = cashflow.loc['Operating Cash Flow'].iloc[0]
-                capex = abs(cashflow.loc['Capital Expenditure'].iloc[0]) if 'Capital Expenditure' in cashflow.index else 0.0
-                free_cash_flow = operating_cash - capex
-                
-        except KeyError as ke:
-            logger.warning(f"Filtro Buffett: {simbolo} carece de la métrica contable esencial {ke}. Saltando.")
+
+            fcf_normalizado = _fcf_normalizado(cashflow)
+
+        except _MetricaFaltante as mf:
+            filas = [str(i) for i in mf.df.index[:8]]
+            logger.warning(f"Filtro Buffett: {simbolo} carece de la métrica contable esencial "
+                           f"'{mf.nombre}'. Filas disponibles: {filas}. Saltando.")
             return None
 
         # 2. CALCULAR LOS RATIOS FINANCIEROS DE BUFFETT
@@ -76,8 +155,9 @@ def analizar_filosofia_buffett(simbolo: str) -> Optional[Dict[str, Any]]:
         anos_pago_deuda = round(total_debt / net_income, 2) if net_income > 0 else 999.0
 
         # Historial de estabilidad: Verificar que las ganancias netas no sean erráticas
-        historico_net_income = financials.loc['Net Income'].values
-        ganancias_estables = all(x > 0 for x in historico_net_income if not np.isnan(x))
+        serie_ni = _fila(financials, 'Net Income', 'Net Income Common Stockholders')
+        historico_net_income = serie_ni.dropna().values
+        ganancias_estables = all(x > 0 for x in historico_net_income)
 
         # 3. EVALUACIÓN PASA/NO PASA (Puntuación Cuantitativa de Moat)
         puntos_score = 0
@@ -90,12 +170,17 @@ def analizar_filosofia_buffett(simbolo: str) -> Optional[Dict[str, Any]]:
         # 4. VALORACIÓN: CÁLCULO DEL VALOR INTRÍNSECO (Flujo de Caja Capitalizado Conservador)
         # Usamos un modelo de crecimiento de cupones modificado de Buffett (tasa de descuento del 10%)
         precio_actual = ticker.history(period="1d")["Close"].iloc[-1]
-        info = ticker.info
-        shares_outstanding = info.get('sharesOutstanding')
-        
-        if not shares_outstanding or free_cash_flow <= 0:
+        shares_outstanding = _acciones_en_circulacion(ticker, balance_sheet, simbolo)
+
+        if not shares_outstanding:
+            logger.warning(f"Filtro Buffett: {simbolo} descartado: falta sharesOutstanding "
+                           f"(ni en info ni en el balance).")
             return None
-            
+        if fcf_normalizado <= 0:
+            logger.warning(f"Filtro Buffett: {simbolo} descartado: FCF normalizado "
+                           f"<= 0 ({fcf_normalizado:.2f}).")
+            return None
+
         # DCF en dos etapas: N años creciendo a tasa_crecimiento + valor terminal
         # (Gordon) creciendo a perpetuidad a g_terminal; todo descontado a tasa_descuento.
         # Sin valor terminal se ignoraba todo el flujo posterior al año 10 y el valor
@@ -104,7 +189,7 @@ def analizar_filosofia_buffett(simbolo: str) -> Optional[Dict[str, Any]]:
         tasa_descuento = BUFFETT_TASA_DESCUENTO
         g_terminal = BUFFETT_CRECIMIENTO_TERMINAL
         valor_presente_fcf = 0.0
-        fcf_proyectado = free_cash_flow
+        fcf_proyectado = fcf_normalizado
 
         for anio in range(1, BUFFETT_ANOS_PROYECCION + 1):
             fcf_proyectado *= (1 + tasa_crecimiento)
@@ -113,16 +198,17 @@ def analizar_filosofia_buffett(simbolo: str) -> Optional[Dict[str, Any]]:
         valor_terminal = fcf_proyectado * (1 + g_terminal) / (tasa_descuento - g_terminal)
         vp_terminal = valor_terminal / ((1 + tasa_descuento) ** BUFFETT_ANOS_PROYECCION)
 
-        # El FCF pertenece a toda la empresa: para llegar al valor del accionista
-        # se resta la deuda y se suma la caja.
-        valor_intrinseco_empresa = valor_presente_fcf + vp_terminal - total_debt + caja
-        valor_intrinseco_accion = round(valor_intrinseco_empresa / shares_outstanding, 2)
-        
-        # Calcular Margen de Seguridad Real (%)
+        # El FCF de Yahoo ya es posterior a intereses (flujo al accionista): restar la
+        # deuda o sumar la caja contaría dos veces su efecto. La deuda se penaliza en el puntaje.
+        valor_intrinseco_accion = round((valor_presente_fcf + vp_terminal) / shares_outstanding, 2)
+
+        # Calcular Margen de Seguridad Real (%) y múltiplo precio/valor
         if valor_intrinseco_accion > 0:
             margen_seguridad = round(((valor_intrinseco_accion - precio_actual) / valor_intrinseco_accion) * 100, 2)
+            precio_sobre_valor = round(precio_actual / valor_intrinseco_accion, 2)
         else:
             margen_seguridad = -999.0
+            precio_sobre_valor = None
 
         # Determinación de Oportunidad Exitosa
         # Puntuación cuantitativa excelente (>75) y cotizando con al menos 20% de descuento
@@ -133,7 +219,11 @@ def analizar_filosofia_buffett(simbolo: str) -> Optional[Dict[str, Any]]:
             razon = f"Moat Score {puntos_score}/100 | Descuento del {margen_seguridad}% vs Valor Intrínseco."
         elif puntos_score >= 75:
             senal = "VALOR EXCELENTE / PRECIO ALTO"
-            razon = f"Empresa magnífica, pero cara. Margen de seguridad insuficiente ({margen_seguridad}%)."
+            if precio_sobre_valor is not None:
+                detalle = f"Cotiza a {precio_sobre_valor}× su valor intrínseco"
+            else:
+                detalle = "Valor intrínseco no positivo"
+            razon = f"Empresa magnífica, pero cara. {detalle}."
         else:
             senal = "DESCARTADO"
             razon = f"No cumple criterios de negocio Buffett (Score: {puntos_score}/100)."
@@ -149,6 +239,8 @@ def analizar_filosofia_buffett(simbolo: str) -> Optional[Dict[str, Any]]:
             "anos_deuda": anos_pago_deuda,
             "score_buffett": puntos_score,
             "margen_seguridad": margen_seguridad,
+            "precio_sobre_valor": precio_sobre_valor,
+            "fcf_normalizado": round(fcf_normalizado, 2),
             "senal": senal,
             "razon": razon
         }

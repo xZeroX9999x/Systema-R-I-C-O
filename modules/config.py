@@ -137,6 +137,7 @@ CSV_OPERACIONES = "operaciones.csv"
 # Valoración Buffett (DCF de flujo de caja libre)
 BUFFETT_CRECIMIENTO = 0.05        # crecimiento anual del FCF durante la proyección
 BUFFETT_ANOS_PROYECCION = 10
+BUFFETT_ANOS_FCF_MEDIO = 3        # años (como máximo) promediados para normalizar el FCF base
 BUFFETT_TASA_DESCUENTO = 0.10
 BUFFETT_CRECIMIENTO_TERMINAL = 0.025  # crecimiento perpetuo tras la proyección (< tasa de descuento)
 

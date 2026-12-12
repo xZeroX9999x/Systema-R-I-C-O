@@ -74,6 +74,14 @@ jobs:
           grep -E 'Detalle backtest:' bot.txt | anotar notice backtest 10
           grep -E ' - WARNING - ' bot.txt | anotar warning avisos-bot 10
 
+      - name: Resultados del filtro Buffett
+        if: always()
+        shell: bash
+        run: |
+          source .github/scripts/anotar.sh
+          [ -f bot.txt ] || exit 0
+          grep -E 'Buffett: ' bot.txt | grep -v ' - WARNING - ' | anotar notice buffett 10
+
       - name: Revisión de stops en modo prueba
         if: always()
         continue-on-error: false
