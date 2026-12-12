@@ -27,6 +27,9 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0      # historial y tags para saber si cambió la app desde la última Release
+          fetch-tags: true
 
       - uses: actions/setup-python@v7
         with:
@@ -128,8 +131,21 @@ jobs:
           path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: warn
 
-      - name: Publicar Release
+      # El workflow también corre por cambios del bot (paridad); solo se publica si cambió android/
+      - name: ¿Cambió la app desde la última Release?
         if: github.ref == 'refs/heads/main' && env.FIRMADO == '1'
+        shell: bash
+        run: |
+          ULTIMA=$(git tag -l 'app-v*' --sort=-v:refname | head -n 1)
+          if [ -z "$ULTIMA" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ] \
+             || ! git diff --quiet "$ULTIMA" HEAD -- android/; then
+            echo "PUBLICAR=1" >> "$GITHUB_ENV"
+          else
+            echo "::notice title=release::Sin cambios en android/ desde $ULTIMA; no se publica Release."
+          fi
+
+      - name: Publicar Release
+        if: github.ref == 'refs/heads/main' && env.FIRMADO == '1' && env.PUBLICAR == '1'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
