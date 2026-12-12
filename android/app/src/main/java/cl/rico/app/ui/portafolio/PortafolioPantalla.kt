@@ -27,7 +27,9 @@ import cl.rico.app.datos.ErrorDatos
 import cl.rico.app.datos.FilaPortafolio
 import cl.rico.app.datos.Portafolio
 import cl.rico.app.ui.Aviso
+import cl.rico.app.ui.Chip
 import cl.rico.app.ui.Fila
+import cl.rico.app.ui.colorAccionAtr
 import cl.rico.app.ui.PantallaBase
 import cl.rico.app.ui.PantallaCarga
 import cl.rico.app.ui.Tarjeta
@@ -125,5 +127,11 @@ private fun FilaPos(f: FilaPortafolio, onActivo: (String, String?) -> Unit) {
         }
         Text("Valor ${formatoClp(f.valorClp)} · ${formatoUsd(f.valorUsd)}", style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!f.esEtf && f.accionAtr != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Chip(f.accionAtr, colorAccionAtr(f.accionAtr))
+                Text("Stop vigente ${formatoUsd(f.stopVigente)}", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }

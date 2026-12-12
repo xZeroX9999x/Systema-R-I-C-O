@@ -211,3 +211,27 @@ fun calcularTendencia(precio: Double, ma200: Double?): String = when {
     precio < ma200 * 0.98 -> "BAJISTA"
     else -> "NEUTRAL"
 }
+
+/**
+ * ATR de Wilder (port de calcular_atr). TR = max(H-L, |H-Cprev|, |L-Cprev|); semilla = media simple
+ * de los primeros `periodo` TR. Sin máximos/mínimos: TR = |C - Cprev|. null si < periodo+1 cierres.
+ */
+fun calcularAtr(maximos: DoubleArray?, minimos: DoubleArray?, cierres: DoubleArray, periodo: Int = 14): Double? {
+    if (periodo < 1 || cierres.size < periodo + 1) return null
+    val n = cierres.size - 1
+    val tr = DoubleArray(n)
+    if (maximos == null || minimos == null) {
+        for (i in 0 until n) tr[i] = abs(cierres[i + 1] - cierres[i])
+    } else {
+        if (maximos.size != cierres.size || minimos.size != cierres.size) return null
+        for (i in 0 until n) {
+            val h = maximos[i + 1]
+            val l = minimos[i + 1]
+            tr[i] = max(h - l, max(abs(h - cierres[i]), abs(l - cierres[i])))
+        }
+    }
+    var atr = mediaNp(tr, 0, periodo)
+    for (i in periodo until n) atr = (atr * (periodo - 1) + tr[i]) / periodo
+    if (atr.isNaN()) return null
+    return redondearPy(atr, 4)
+}

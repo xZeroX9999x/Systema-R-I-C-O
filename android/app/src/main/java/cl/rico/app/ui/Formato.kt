@@ -19,6 +19,14 @@ import java.time.Instant
 import java.util.Locale
 import kotlin.math.abs
 
+/** Color de la acción ATR: SALIR rojo, VENDER ámbar, MANTENER verde. */
+fun colorAccionAtr(accion: String?): Color = when {
+    accion == null -> Color.Gray
+    accion.startsWith("SALIR") -> RicoRojo
+    accion.startsWith("VENDER") -> RicoAmarillo
+    else -> RicoVerde
+}
+
 private fun simbolos() = DecimalFormatSymbols(Locale.US).apply {
     groupingSeparator = '.'
     decimalSeparator = ','

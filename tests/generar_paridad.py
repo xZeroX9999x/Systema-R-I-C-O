@@ -67,7 +67,7 @@ class _TickerFalso:
     def history(self, period="1y", **kwargs):
         df = _TickerFalso.datos
         if df is None or df.empty:
-            return pd.DataFrame(columns=["Close", "Volume"])
+            return pd.DataFrame(columns=["Close", "High", "Low", "Volume"])
         anos = {"1y": 1, "2y": 2}.get(period)
         if anos is None:
             return df.copy()
@@ -75,13 +75,25 @@ class _TickerFalso:
         return df[df.index > corte].copy()
 
 
+def _rangos(cierres):
+    """High/Low deterministas (redondeados a 4 decimales, como se serializan)."""
+    i = np.arange(len(cierres), dtype=float)
+    c = np.asarray(cierres, dtype=float)
+    maximos = np.round(c * (1 + 0.01 + 0.02 * np.abs(np.sin(i))), 4)
+    minimos = np.round(c * (1 - 0.01 - 0.015 * np.abs(np.cos(i))), 4)
+    return maximos, minimos
+
+
 def _df(fechas, cierres, volumenes):
-    return pd.DataFrame({"Close": cierres, "Volume": volumenes}, index=fechas)
+    maximos, minimos = _rangos(cierres)
+    return pd.DataFrame({"Close": cierres, "High": maximos, "Low": minimos,
+                         "Volume": volumenes}, index=fechas)
 
 
 def _caso(nombre, tipo, fechas, cierres, volumenes, historico=None):
     """Ejecuta la función real con el Ticker falso y arma el caso del esquema."""
     _TickerFalso.datos = _df(fechas, cierres, volumenes)
+    maximos, minimos = _rangos(cierres)
     if tipo == "ETF":
         esperado = technical.analizar_etf("TEST")
     else:
@@ -92,6 +104,8 @@ def _caso(nombre, tipo, fechas, cierres, volumenes, historico=None):
         "simbolo": "TEST",
         "fechas": [d.strftime("%Y-%m-%d") for d in fechas],
         "cierres": [float(c) for c in cierres],
+        "maximos": [float(v) for v in maximos],
+        "minimos": [float(v) for v in minimos],
         "volumenes": [int(v) for v in volumenes],
         "historico_compras": historico,
         "esperado": esperado,

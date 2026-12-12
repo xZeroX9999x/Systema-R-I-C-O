@@ -58,6 +58,12 @@ data class ConfigRico(
     @SerialName("max_peso_accion") val maxPesoAccion: Double = 0.10,
     @SerialName("reserva_caida_vt_pct") val reservaCaidaVtPct: Double = 15.0,
     @SerialName("risk_target") val riskTarget: Double = 0.02,
+    @SerialName("atr_periodo_stop") val atrPeriodoStop: Int = 14,
+    @SerialName("atr_periodo_trailing") val atrPeriodoTrailing: Int = 22,
+    @SerialName("atr_mult_stop_inicial") val atrMultStopInicial: Double = 2.0,
+    @SerialName("atr_mult_trailing") val atrMultTrailing: Double = 3.0,
+    @SerialName("objetivo_r_parcial") val objetivoRParcial: Double = 2.0,
+    @SerialName("venta_parcial_pct") val ventaParcialPct: Int = 33,
 ) {
     /** Busca una fase por clave ("FASE_1"...). */
     fun fase(clave: String): FaseVenta =

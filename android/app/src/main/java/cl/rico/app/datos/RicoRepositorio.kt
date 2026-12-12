@@ -3,6 +3,7 @@ package cl.rico.app.datos
 import cl.rico.app.dominio.Compra
 import cl.rico.app.dominio.ConfigRico
 import cl.rico.app.dominio.Criterio
+import cl.rico.app.dominio.NivelesAtr
 import cl.rico.app.dominio.Operacion
 import cl.rico.app.dominio.Posicion
 import cl.rico.app.dominio.Regimen
@@ -12,6 +13,7 @@ import cl.rico.app.dominio.analizarEtf
 import cl.rico.app.dominio.detectarRegimen
 import cl.rico.app.dominio.evaluarCriterios
 import cl.rico.app.dominio.montoSugerido
+import cl.rico.app.dominio.nivelesAtr
 import cl.rico.app.dominio.posicionesDesdeOperaciones
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -49,6 +51,8 @@ data class FilaPortafolio(
     val resultadoPct: Double?,
     val pesoPct: Double?,
     val superaMaxPeso: Boolean,
+    val accionAtr: String? = null,
+    val stopVigente: Double? = null,
 )
 
 /** Operación para mostrar; [soloTelefono] = guardada en el teléfono y aún no está en GitHub. */
@@ -293,14 +297,22 @@ class RicoRepositorio(
         val posiciones = posiciones()
         val usd = yahoo.usdClp(estado?.usdClp)
 
-        class Precio(val valor: Double?, val etf: Boolean)
+        class Precio(val valor: Double?, val etf: Boolean, val niveles: NivelesAtr? = null)
         val precios: List<Precio> = coroutineScope {
             posiciones.keys.map { sim ->
                 async {
                     try {
-                        val g = yahoo.grafico(sim, "5d")
+                        val etfConocido = esEtf(sim, cfg)
+                        val g = yahoo.grafico(sim, if (etfConocido) "5d" else "1y")
                         val p = g.info.precioActual ?: g.serie.cierres.lastOrNull { !it.isNaN() }
-                        Precio(p, esEtf(sim, cfg) || g.info.tipo == "ETF")
+                        val etf = etfConocido || g.info.tipo == "ETF"
+                        val niveles = if (etf) null else try {
+                            val pos = posiciones.getValue(sim)
+                            nivelesAtr(g.serie.recorte(1), Compra(pos.precioCompra, pos.fechaCompra), cfg)
+                        } catch (e: Exception) {
+                            null
+                        }
+                        Precio(p, etf, niveles)
                     } catch (e: ErrorDatos) {
                         Precio(null, esEtf(sim, cfg))
                     }
@@ -326,6 +338,8 @@ class RicoRepositorio(
                 resultadoPct = precios[i].valor?.let { if (pos.precioCompra > 0) (it / pos.precioCompra - 1) * 100 else null },
                 pesoPct = peso,
                 superaMaxPeso = !etf && peso != null && peso > cfg.maxPesoAccion * 100,
+                accionAtr = precios[i].niveles?.accionAtr,
+                stopVigente = precios[i].niveles?.stopVigente,
             )
         }
         val invertido = filas.filter { it.valorUsd != null }.sumOf { it.posicion.invertidoUsd }

@@ -45,7 +45,102 @@ data class ResultadoActivo(
     @SerialName("alerta_venta") val alertaVenta: AlertaVenta? = null,
     @SerialName("trailing_stop") val trailingStop: Boolean = false,
     @SerialName("caida_desde_compra") val caidaDesdeCompra: Double? = null,
+    @SerialName("niveles_atr") val nivelesAtr: NivelesAtr? = null,
 )
+
+/** Niveles de riesgo por ATR (informativos); espejo de "niveles_atr" (_niveles_atr de Python). */
+@Serializable
+data class NivelesAtr(
+    @SerialName("atr_stop") val atrStop: Double,
+    @SerialName("atr_trailing") val atrTrailing: Double,
+    @SerialName("atr_pct") val atrPct: Double,
+    @SerialName("stop_sugerido") val stopSugerido: Double,
+    @SerialName("objetivo_sugerido") val objetivoSugerido: Double,
+    @SerialName("accion_atr") val accionAtr: String? = null,
+    @SerialName("precio_compra") val precioCompra: Double? = null,
+    @SerialName("stop_inicial") val stopInicial: Double? = null,
+    @SerialName("atr_inicial_aproximado") val atrInicialAproximado: Boolean? = null,
+    @SerialName("riesgo_r") val riesgoR: Double? = null,
+    @SerialName("objetivo_parcial") val objetivoParcial: Double? = null,
+    @SerialName("r_actual") val rActual: Double? = null,
+    @SerialName("stop_chandelier") val stopChandelier: Double? = null,
+    @SerialName("stop_vigente") val stopVigente: Double? = null,
+)
+
+/** Port de _niveles_atr. Usa el cierre sin redondear como precio. null si faltan datos. */
+fun nivelesAtr(serie: SerieDiaria, compra: Compra?, cfg: ConfigRico): NivelesAtr? {
+    val idx = serie.cierres.indices.filter { !serie.cierres[it].isNaN() }
+    if (idx.isEmpty()) return null
+    val fechas = idx.map { serie.fechas[it] }
+    val cierres = DoubleArray(idx.size) { serie.cierres[idx[it]] }
+    var maximos: DoubleArray? = null
+    var minimos: DoubleArray? = null
+    val sh = serie.maximos
+    val sl = serie.minimos
+    if (sh != null && sl != null) {
+        maximos = DoubleArray(idx.size) { val v = sh[idx[it]]; if (v.isNaN()) cierres[it] else v }
+        minimos = DoubleArray(idx.size) { val v = sl[idx[it]]; if (v.isNaN()) cierres[it] else v }
+    }
+
+    val atrStop = calcularAtr(maximos, minimos, cierres, cfg.atrPeriodoStop)
+    val atrTrail = calcularAtr(maximos, minimos, cierres, cfg.atrPeriodoTrailing)
+    if (atrStop == null || atrTrail == null) return null
+    val precio = cierres.last()
+    if (!(precio > 0)) return null
+
+    val stopSug = precio - cfg.atrMultStopInicial * atrStop
+    val base = NivelesAtr(
+        atrStop = atrStop,
+        atrTrailing = atrTrail,
+        atrPct = redondearPy(atrStop / precio * 100, 2),
+        stopSugerido = redondearPy(stopSug, 4),
+        objetivoSugerido = redondearPy(precio + cfg.objetivoRParcial * (precio - stopSug), 4),
+    )
+
+    val precioCompra = compra?.precioCompra
+    if (compra == null || precioCompra == null || precioCompra.isNaN() || precioCompra <= 0.0) return base
+
+    var cierresDesde = cierres.copyOfRange(cierres.size - minOf(126, cierres.size), cierres.size)
+    var atrInicial: Double? = null
+    val fc = compra.fechaCompra
+    if (fc != null) {
+        val desde = fechas.indices.filter { !fechas[it].isBefore(fc) }
+        if (desde.isNotEmpty()) cierresDesde = DoubleArray(desde.size) { cierres[desde[it]] }
+        val n = fechas.count { !it.isAfter(fc) }
+        if (n > 0) {
+            atrInicial = calcularAtr(
+                maximos?.copyOfRange(0, n), minimos?.copyOfRange(0, n),
+                cierres.copyOfRange(0, n), cfg.atrPeriodoStop,
+            )
+        }
+    }
+    val aproximado = atrInicial == null
+    val atrIni = atrInicial ?: atrStop
+
+    val stopInicial = precioCompra - cfg.atrMultStopInicial * atrIni
+    val riesgoR = precioCompra - stopInicial
+    val objetivo = precioCompra + cfg.objetivoRParcial * riesgoR
+    val chandelier = cierresDesde.max() - cfg.atrMultTrailing * atrTrail
+    val stopVigente = maxOf(stopInicial, chandelier)
+
+    val accion = when {
+        precio <= stopVigente -> "SALIR (stop ATR)"
+        precio >= objetivo -> "VENDER ${cfg.ventaParcialPct}% (objetivo +${pyStr(cfg.objetivoRParcial)}R)"
+        else -> "MANTENER"
+    }
+
+    return base.copy(
+        precioCompra = redondearPy(precioCompra, 4),
+        stopInicial = redondearPy(stopInicial, 4),
+        atrInicialAproximado = aproximado,
+        riesgoR = redondearPy(riesgoR, 4),
+        objetivoParcial = redondearPy(objetivo, 4),
+        rActual = if (riesgoR > 0) redondearPy((precio - precioCompra) / riesgoR, 2) else null,
+        stopChandelier = redondearPy(chandelier, 4),
+        stopVigente = redondearPy(stopVigente, 4),
+        accionAtr = accion,
+    )
+}
 
 /** Datos limpios (sin NaN en cierres) listos para calcular. */
 private class DatosLimpios(val fechas: List<LocalDate>, val precios: DoubleArray, val volumenes: DoubleArray)
@@ -223,6 +318,12 @@ fun analizarAccion(
         razon = "Caída de ${pyStr(caida)}% desde el máximo posterior a la compra"
     }
 
+    val niveles = try {
+        nivelesAtr(serie, compra, cfg)
+    } catch (e: Exception) {
+        null
+    }
+
     return ResultadoActivo(
         simbolo = simbolo, tipo = "ACCION", precio = precioActual,
         rsi = rsiDiario, rsiSemanal = rsiSemanal, rsiMensual = 0.0,
@@ -234,5 +335,6 @@ fun analizarAccion(
         surgeSemanal = surge, score = score, senal = senal, razon = razon,
         circuitBreaker = false, alertaVenta = alerta, trailingStop = trailing,
         caidaDesdeCompra = caida,
+        nivelesAtr = niveles,
     )
 }
