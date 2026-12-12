@@ -30,6 +30,7 @@ import cl.rico.app.ui.PantallaBase
 import cl.rico.app.ui.PantallaCarga
 import cl.rico.app.ui.Tarjeta
 import cl.rico.app.ui.VmCarga
+import cl.rico.app.ui.colorAccionAtr
 import cl.rico.app.ui.colorRegimen
 import cl.rico.app.ui.colorSenal
 import cl.rico.app.ui.colorSigno
@@ -175,9 +176,37 @@ private fun Contenido(d: ActivoDatos, onRegistrar: (String, String) -> Unit) {
             }
         }
 
+        r.nivelesAtr?.let { n ->
+            Tarjeta(titulo = "Niveles de riesgo (ATR)") {
+                Fila("ATR 14", "${formatoNumero(n.atrStop, 2)} (${formatoPct(n.atrPct, 1, false)} del precio)")
+                if (n.accionAtr == null) {
+                    Fila("Stop sugerido", formatoPrecio(n.stopSugerido, moneda))
+                    Fila("Objetivo +2R", formatoPrecio(n.objetivoSugerido, moneda))
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Acción", Modifier.weight(1f))
+                        Chip(n.accionAtr, colorAccionAtr(n.accionAtr))
+                    }
+                    Fila("Stop inicial", formatoPrecio(n.stopInicial, moneda))
+                    Fila("Stop chandelier", formatoPrecio(n.stopChandelier, moneda))
+                    Fila("Stop vigente", formatoPrecio(n.stopVigente, moneda))
+                    Fila("R actual", n.rActual?.let { formatoNumero(it, 2) + " R" } ?: "—")
+                    Fila("Objetivo parcial", formatoPrecio(n.objetivoParcial, moneda))
+                    if (n.atrInicialAproximado == true) {
+                        Text("ATR de compra aproximado", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Text("Informativo: el bot no opera con estos niveles todavía.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
         a.buffett?.let { b ->
             Tarjeta(titulo = "Análisis Buffett") {
                 Fila("Valor intrínseco", formatoUsd(b.valorIntrinseco))
+                b.precioSobreValor?.let { Fila("Precio / valor", formatoNumero(it, 2) + "×") }
                 Fila("Margen de seguridad", formatoPct(b.margenSeguridad), colorSigno(b.margenSeguridad))
                 Fila("Score Buffett", formatoNumero(b.scoreBuffett, 0))
                 Fila("Margen bruto / operativo", "${formatoPct(b.margenBruto, 1, false)} / ${formatoPct(b.margenOperativo, 1, false)}")

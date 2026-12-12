@@ -7,6 +7,8 @@ class SerieDiaria(
     val fechas: List<LocalDate>,
     val cierres: DoubleArray,
     val volumenes: DoubleArray,
+    val maximos: DoubleArray? = null,
+    val minimos: DoubleArray? = null,
 ) {
     init {
         require(fechas.size == cierres.size && cierres.size == volumenes.size) {
@@ -27,6 +29,8 @@ class SerieDiaria(
             indices.map { fechas[it] },
             DoubleArray(indices.size) { cierres[indices[it]] },
             DoubleArray(indices.size) { volumenes[indices[it]] },
+            maximos?.let { m -> DoubleArray(indices.size) { m[indices[it]] } },
+            minimos?.let { m -> DoubleArray(indices.size) { m[indices[it]] } },
         )
     }
 }

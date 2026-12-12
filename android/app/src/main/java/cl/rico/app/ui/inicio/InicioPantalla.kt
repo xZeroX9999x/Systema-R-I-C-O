@@ -237,6 +237,9 @@ private fun InicioContenido(d: InicioDatos, onActivo: (String) -> Unit) {
                         }
                         Text("Precio ${formatoUsd(b.precioActual)} · valor intrínseco ${formatoUsd(b.valorIntrinseco)} · score ${formatoNumero(b.scoreBuffett, 0)}",
                             style = MaterialTheme.typography.bodyMedium)
+                        b.precioSobreValor?.let {
+                            Text("Precio / valor: ${formatoNumero(it, 2)}×", style = MaterialTheme.typography.bodyMedium)
+                        }
                         if (b.razon.isNotBlank()) Text(b.razon, style = MaterialTheme.typography.bodyMedium)
                     }
                 }

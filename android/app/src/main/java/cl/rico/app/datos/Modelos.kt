@@ -45,6 +45,8 @@ data class ResultadoBuffett(
     @SerialName("anos_deuda") val anosDeuda: Double? = null,
     val senal: String = "",
     val razon: String = "",
+    @SerialName("precio_sobre_valor") val precioSobreValor: Double? = null,
+    @SerialName("fcf_normalizado") val fcfNormalizado: Double? = null,
 )
 
 @Serializable

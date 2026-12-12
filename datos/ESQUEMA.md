@@ -19,7 +19,9 @@ Archivos en `datos/` de la rama `main`. JSON UTF-8, `version_esquema` = 1. Núme
     "accion_surge_pct_semanal": 15.0, "accion_surge_rsi_min": 70, "accion_trailing_stop_pct": 15.0,
     "accion_venta_fases": [ {"fase": "FASE_1", "rsi": 72, "vender_pct": 25, "etiqueta": "..."}, "... FASE_2, FASE_3" ],
     "mercado_alerta_vt_rsi_semanal": 78, "mercado_alerta_volatilidad": 35, "mercado_alerta_dist_ma200_pct": 20,
-    "max_peso_accion": 0.10, "reserva_caida_vt_pct": 15.0, "risk_target": 0.02
+    "max_peso_accion": 0.10, "reserva_caida_vt_pct": 15.0, "risk_target": 0.02,
+    "atr_periodo_stop": 14, "atr_periodo_trailing": 22, "atr_mult_stop_inicial": 2.0, "atr_mult_trailing": 3.0,
+    "objetivo_r_parcial": 2.0, "venta_parcial_pct": 33    // niveles ATR (claves añadidas, esquema sigue en 1)
   },
   "regimen": {"estado": "NORMAL|CAUTELA|ERROR", "pausar_acciones": false, "mensaje": ""},
   "decision": {
@@ -39,12 +41,15 @@ Archivos en `datos/` de la rama `main`. JSON UTF-8, `version_esquema` = 1. Núme
      "distancia_ma200": -33.6, "distancia_max": 44.0, "max_52": 237.0, "surge_semanal": 1.2,
      "score": 28.22, "senal": "COMPRAR|ESPERAR|PRECAUCION|SENAL DEBIL|VENDER|TRAILING STOP|DCA MENSUAL|PAUSAR DCA",
      "razon": "", "circuit_breaker": false, "trailing_stop": true, "caida_desde_compra": 44.39,
-     "alerta_venta": {"fase": "FASE_1", "pct_vender": 25, "etiqueta": "", "rsi": 72.5}   // o null
+     "alerta_venta": {"fase": "FASE_1", "pct_vender": 25, "etiqueta": "", "rsi": 72.5},   // o null
+     "niveles_atr": {"atr_stop": 3.1, "atr_trailing": 3.4, "atr_pct": 2.3, "stop_sugerido": 126.6,
+                     "objetivo_sugerido": 145.0, "accion_atr": null, "...": "con posición: más claves"}   // o null (ACCION; informativo)
     }
   ],
   "buffett": [   // TODOS los resultados de la lista de vigilancia (no solo oportunidades); faltantes se omiten
     {"simbolo": "KO", "precio_actual": 96.0, "valor_intrinseco": 60.1, "margen_seguridad": -59.7, "score_buffett": 75,
-     "margen_bruto": 60.0, "margen_operativo": 29.0, "roe": 40.0, "anos_deuda": 4.1, "senal": "", "razon": ""}
+     "margen_bruto": 60.0, "margen_operativo": 29.0, "roe": 40.0, "anos_deuda": 4.1, "senal": "", "razon": "",
+     "precio_sobre_valor": 1.6, "fcf_normalizado": 1.2e10}   // los dos últimos pueden ser null
   ],
   "backtest": {"sharpe": 0.47, "max_drawdown": -0.633, "win_rate": 0.4, "profit_factor": 1.2, "total_return": 0.1,
                "benchmark_return": 0.3, "reglas": "", "detailed": {"NVDA": {"...": 0}}},
@@ -84,7 +89,7 @@ Lo genera en CI `python tests/generar_paridad.py <ruta_salida>` (no se versiona)
   "config": { ...igual que estado.json.config... },
   "casos_activo": [
     {"nombre": "accion_alcista_sin_posicion", "tipo": "ETF|ACCION", "simbolo": "TEST",
-     "fechas": ["2025-01-02", "..."], "cierres": [..], "volumenes": [..],
+     "fechas": ["2025-01-02", "..."], "cierres": [..], "maximos": [..], "minimos": [..], "volumenes": [..],   // maximos/minimos (High/Low) alineados con cierres
      "historico_compras": {"TEST": {"precio_compra": 100.0, "fecha_compra": "2025-06-01"}},   // o null
      "esperado": { ...dict devuelto por analizar_etf / analizar_accion... } }   // o null si devuelve None
   ],

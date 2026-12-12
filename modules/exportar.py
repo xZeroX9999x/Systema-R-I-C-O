@@ -24,6 +24,7 @@ _CLAVES_DECISION = (
 _CLAVES_BUFFETT = (
     "simbolo", "precio_actual", "valor_intrinseco", "margen_seguridad", "score_buffett",
     "margen_bruto", "margen_operativo", "roe", "anos_deuda", "senal", "razon",
+    "precio_sobre_valor", "fcf_normalizado",
 )
 _CLAVES_POSICION = ("precio_compra", "fecha_compra", "unidades", "invertido_usd", "origen")
 
@@ -97,6 +98,12 @@ def config_publica() -> Dict[str, Any]:
         "accion_surge_rsi_min": config.ACCION_SURGE_RSI_MIN,
         "accion_trailing_stop_pct": config.ACCION_TRAILING_STOP_PCT,
         "accion_venta_fases": fases,
+        "atr_periodo_stop": config.ATR_PERIODO_STOP,
+        "atr_periodo_trailing": config.ATR_PERIODO_TRAILING,
+        "atr_mult_stop_inicial": config.ATR_MULT_STOP_INICIAL,
+        "atr_mult_trailing": config.ATR_MULT_TRAILING,
+        "objetivo_r_parcial": config.OBJETIVO_R_PARCIAL,
+        "venta_parcial_pct": config.VENTA_PARCIAL_PCT,
         "mercado_alerta_vt_rsi_semanal": config.MERCADO_ALERTA_VT_RSI_SEMANAL,
         "mercado_alerta_volatilidad": config.MERCADO_ALERTA_VOLATILIDAD,
         "mercado_alerta_dist_ma200_pct": config.MERCADO_ALERTA_DIST_MA200_PCT,

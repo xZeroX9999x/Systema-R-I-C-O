@@ -109,18 +109,30 @@ class YahooCliente(
         val adj = (ind?.get("adjclose")?.jsonArray?.firstOrNull() as? JsonObject)?.get("adjclose")
             as? kotlinx.serialization.json.JsonArray
 
+        val altos = q?.get("high") as? kotlinx.serialization.json.JsonArray
+        val bajos = q?.get("low") as? kotlinx.serialization.json.JsonArray
+
         val fechas = ArrayList<LocalDate>()
         val cs = ArrayList<Double>()
         val vs = ArrayList<Double>()
+        val hs = ArrayList<Double>()
+        val ls = ArrayList<Double>()
         for (i in 0 until marcas.size) {
             val c = adj?.getOrNull(i).numero() ?: cierres?.getOrNull(i).numero() ?: continue
+            // Ajuste como yfinance auto_adjust: factor = adjclose / close del mismo día.
+            val cRaw = cierres?.getOrNull(i).numero()
+            val aRaw = adj?.getOrNull(i).numero()
+            val factor = if (cRaw != null && aRaw != null && cRaw != 0.0) aRaw / cRaw else 1.0
+            val h = (highLow(altos, i)?.times(factor)) ?: Double.NaN
+            val l = (highLow(bajos, i)?.times(factor)) ?: Double.NaN
             val ts = marcas[i].numero()?.toLong() ?: continue
             val f = Instant.ofEpochSecond(ts).atZone(zona).toLocalDate()
             val v = vols?.getOrNull(i).numero() ?: 0.0
             if (fechas.isNotEmpty() && fechas.last() == f) {   // mismo día (barra intradía): conserva la última
                 cs[cs.size - 1] = c; vs[vs.size - 1] = v
+                hs[hs.size - 1] = h; ls[ls.size - 1] = l
             } else {
-                fechas.add(f); cs.add(c); vs.add(v)
+                fechas.add(f); cs.add(c); vs.add(v); hs.add(h); ls.add(l)
             }
         }
         if (fechas.isEmpty()) throw ErrorDatos("Sin datos de precios para $simbolo.")
@@ -132,8 +144,19 @@ class YahooCliente(
             tipo = tipoDeYahoo(meta["instrumentType"].texto()),
             precioActual = meta["regularMarketPrice"].numero(),
         )
-        return Grafico(info, SerieDiaria(fechas, cs.toDoubleArray(), vs.toDoubleArray()))
+        val tieneHl = altos != null && bajos != null
+        return Grafico(
+            info,
+            SerieDiaria(
+                fechas, cs.toDoubleArray(), vs.toDoubleArray(),
+                if (tieneHl) hs.toDoubleArray() else null,
+                if (tieneHl) ls.toDoubleArray() else null,
+            ),
+        )
     }
+
+    private fun highLow(arr: kotlinx.serialization.json.JsonArray?, i: Int): Double? =
+        arr?.getOrNull(i).numero()
 
     /** Busca acciones/ETFs por ticker o nombre; la coincidencia exacta va primero. */
     suspend fun buscar(texto: String): List<Candidato> {

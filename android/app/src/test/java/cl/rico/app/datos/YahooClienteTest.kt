@@ -59,6 +59,23 @@ class YahooClienteTest {
     }
 
     @Test
+    fun graficoAjustaMaximosYMinimosConFactorAdjclose() = runBlocking {
+        servidor.enqueue(MockResponse().setResponseCode(200).setBody("""
+            {"chart":{"result":[{"meta":{"exchangeTimezoneName":"UTC"},
+              "timestamp":[$t1,${t1 + 86400}],
+              "indicators":{
+                "quote":[{"close":[10.0,20.0],"high":[11.0,null],"low":[9.0,18.0],"volume":[1,2]}],
+                "adjclose":[{"adjclose":[5.0,null]}]}
+            }],"error":null}}
+        """.trimIndent()))
+        val g = yahoo.grafico("XX", "1y")
+        assertEquals(listOf(5.0, 20.0), g.serie.cierres.toList())
+        assertEquals(5.5, g.serie.maximos!![0], 1e-12)
+        assertTrue(g.serie.maximos!![1].isNaN())
+        assertEquals(listOf(4.5, 18.0), g.serie.minimos!!.toList())
+    }
+
+    @Test
     fun errorHttpDaMensajeEnEspanol() = runBlocking {
         servidor.enqueue(MockResponse().setResponseCode(404).setBody("{}"))
         try {

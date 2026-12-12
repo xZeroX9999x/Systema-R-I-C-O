@@ -77,6 +77,18 @@ def test_config_publica():
     assert [x["fase"] for x in fases] == ["FASE_1", "FASE_2", "FASE_3"]
     assert {"rsi", "vender_pct", "etiqueta"} <= set(fases[0])
     assert "risk_target" in cfg and cfg["etfs_core"]
+    assert cfg["atr_periodo_stop"] == 14 and cfg["atr_periodo_trailing"] == 22
+    assert cfg["atr_mult_stop_inicial"] == 2.0 and cfg["atr_mult_trailing"] == 3.0
+    assert cfg["objetivo_r_parcial"] == 2.0 and cfg["venta_parcial_pct"] == 33
+
+
+def test_buffett_claves_nuevas(tmp_path):
+    ruta = str(tmp_path / "estado.json")
+    exportar.escribir_estado(ruta, **_estado_basico(
+        buffett=[{"simbolo": "KO", "precio_sobre_valor": 1.6, "fcf_normalizado": None, "extra": 1}]))
+    with open(ruta, encoding="utf-8") as f:
+        datos = json.load(f)
+    assert datos["buffett"] == [{"simbolo": "KO", "precio_sobre_valor": 1.6, "fcf_normalizado": None}]
 
 
 def test_escribir_stops(tmp_path):
@@ -112,3 +124,11 @@ def test_generar_paridad(tmp_path):
     assert datos["casos_criterios"] and datos["casos_monto"]
     assert "config" in datos
     assert any(c["esperado"] is None for c in datos["casos_activo"])
+    for c in datos["casos_activo"]:
+        assert len(c["maximos"]) == len(c["minimos"]) == len(c["cierres"])
+    assert any(
+        c["tipo"] == "ACCION" and c["historico_compras"]
+        and (c["esperado"] or {}).get("niveles_atr")
+        and c["esperado"]["niveles_atr"].get("accion_atr") is not None
+        for c in datos["casos_activo"]
+    )

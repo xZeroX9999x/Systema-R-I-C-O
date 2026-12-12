@@ -96,6 +96,26 @@ class ParidadTest {
         cmpBool(f, caso, "circuit_breaker", esp["circuit_breaker"].bool() ?: false, obt.circuitBreaker)
         cmpBool(f, caso, "trailing_stop", esp["trailing_stop"].bool() ?: false, obt.trailingStop)
 
+        val na = esp["niveles_atr"]
+        val on = obt.nivelesAtr
+        if (na.nulo() || on == null) {
+            if (!(na.nulo() && on == null)) f.agregar(caso, "niveles_atr", na, on)
+        } else {
+            val o = na!!.jsonObject
+            val nums: List<Pair<String, Double?>> = listOf(
+                "atr_stop" to on.atrStop, "atr_trailing" to on.atrTrailing, "atr_pct" to on.atrPct,
+                "stop_sugerido" to on.stopSugerido, "objetivo_sugerido" to on.objetivoSugerido,
+                "precio_compra" to on.precioCompra, "stop_inicial" to on.stopInicial,
+                "riesgo_r" to on.riesgoR, "objetivo_parcial" to on.objetivoParcial,
+                "r_actual" to on.rActual, "stop_chandelier" to on.stopChandelier,
+                "stop_vigente" to on.stopVigente,
+            )
+            for ((campo, valor) in nums) cmpNum(f, caso, "niveles_atr.$campo", o[campo].dbl(), valor)
+            cmpBool(f, caso, "niveles_atr.atr_inicial_aproximado",
+                o["atr_inicial_aproximado"].bool(), on.atrInicialAproximado)
+            cmpTxt(f, caso, "niveles_atr.accion_atr", o["accion_atr"].txt(), on.accionAtr)
+        }
+
         val av = esp["alerta_venta"]
         val oa = obt.alertaVenta
         if (av.nulo() || oa == null) {
@@ -113,7 +133,12 @@ class ParidadTest {
         val fechas = caso["fechas"]!!.jsonArray.map { LocalDate.parse(it.jsonPrimitive.content) }
         val cierres = caso["cierres"]!!.jsonArray.map { it.dbl() ?: Double.NaN }.toDoubleArray()
         val vols = caso["volumenes"]!!.jsonArray.map { it.dbl() ?: Double.NaN }.toDoubleArray()
-        return SerieDiaria(fechas, cierres, vols).recorte(anos)
+        fun opcional(clave: String): DoubleArray? {
+            val a = caso[clave]
+            if (a.nulo()) return null
+            return (a as JsonArray).map { it.dbl() ?: Double.NaN }.toDoubleArray()
+        }
+        return SerieDiaria(fechas, cierres, vols, opcional("maximos"), opcional("minimos")).recorte(anos)
     }
 
     private fun comprasDe(e: JsonElement?): Map<String, Compra>? {
@@ -285,6 +310,22 @@ class ParidadTest {
         assertEquals("1e-05", pyStr(0.00001))
         assertEquals("1e+16", pyStr(1e16))
         assertEquals("None", pyStr(null as Double?))
+    }
+
+    @Test
+    fun atrWilderConHighLowAMano() {
+        val c = doubleArrayOf(10.0, 11.0, 12.0, 11.0)
+        val h = doubleArrayOf(10.5, 11.5, 12.5, 12.0)
+        val l = doubleArrayOf(9.5, 10.5, 11.0, 10.0)
+        // TR = 1.5, 1.5, 2.0 ; semilla (periodo 2) = 1.5 ; Wilder: (1.5*1 + 2.0)/2 = 1.75
+        assertEquals(1.75, calcularAtr(h, l, c, 2)!!, 1e-12)
+    }
+
+    @Test
+    fun atrSinHighLowUsaDiferenciaDeCierres() {
+        val c = doubleArrayOf(10.0, 11.0, 12.0, 11.0)
+        assertEquals(1.0, calcularAtr(null, null, c, 2)!!, 1e-12)
+        assertEquals(null, calcularAtr(null, null, c, 3))
     }
 
     @Test
