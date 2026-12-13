@@ -1,7 +1,7 @@
 {
  "version_esquema": 1,
- "generado_en": "2026-12-11T20:21:25Z",
- "usd_clp": 1022.05,
+ "generado_en": "2026-12-13T05:26:05Z",
+ "usd_clp": 1037.05,
  "config": {
   "presupuesto_mensual": 50000,
   "aporte_etf_mensual": 30000,
@@ -63,6 +63,12 @@
     "etiqueta": "Reducir 50% — RSI extremo"
    }
   ],
+  "atr_periodo_stop": 14,
+  "atr_periodo_trailing": 22,
+  "atr_mult_stop_inicial": 2.0,
+  "atr_mult_trailing": 3.0,
+  "objetivo_r_parcial": 2.0,
+  "venta_parcial_pct": 33,
   "mercado_alerta_vt_rsi_semanal": 78,
   "mercado_alerta_volatilidad": 35,
   "mercado_alerta_dist_ma200_pct": 20,
@@ -90,15 +96,15 @@
    "etf": {
     "simbolo": "BND",
     "monto": 30000,
-    "razon": "Mejor momentum (6m: -0.46%, 12m: 0.13%)"
+    "razon": "Mejor momentum (6m: -0.52%, 12m: 0.07%)"
    },
    "acciones": [
     {
      "simbolo": "CGW",
      "monto": 12500,
-     "rsi": 47.98,
+     "rsi": 46.14,
      "senal": "COMPRAR",
-     "razon": "Score 67.02 | RSI 47.98 | Vol 18.9%"
+     "razon": "Score 68.86 | RSI 46.14 | Vol 18.78%"
     }
    ]
   },
@@ -109,7 +115,7 @@
    "desplegado": 0,
    "saldo_nuevo": 0.0,
    "umbral_pct": 15.0,
-   "caida_vt_pct": 9.64
+   "caida_vt_pct": 9.79
   },
   "excluidas_concentracion": []
  },
@@ -117,25 +123,25 @@
   {
    "simbolo": "VT",
    "tipo": "ETF",
-   "precio": 146.35,
-   "rsi": 38.28,
-   "rsi_semanal": 41.57,
-   "rsi_mensual": 60.94,
-   "momentum_6m": -5.78,
-   "momentum_12m": 4.65,
-   "ma20": 149.64,
+   "precio": 146.11,
+   "rsi": 37.59,
+   "rsi_semanal": 41.34,
+   "rsi_mensual": 60.66,
+   "momentum_6m": -5.93,
+   "momentum_12m": 4.48,
+   "ma20": 149.62,
    "ma50": 154.18,
    "ma200": 153.07,
-   "volatilidad": 27.12,
-   "vol_ratio": 0.69,
+   "volatilidad": 27.1,
+   "vol_ratio": 1.54,
    "tendencia": "BAJISTA",
    "max_52": 161.97,
-   "distancia_max": 9.64,
-   "distancia_ma200": -4.39,
-   "surge_semanal": -2.99,
-   "score": -6.61,
+   "distancia_max": 9.79,
+   "distancia_ma200": -4.55,
+   "surge_semanal": -3.15,
+   "score": -6.77,
    "senal": "DCA MENSUAL",
-   "razon": "Mom 6m: -5.78% | Mom 12m: 4.65% | BAJISTA",
+   "razon": "Mom 6m: -5.93% | Mom 12m: 4.48% | BAJISTA",
    "circuit_breaker": false,
    "alerta_venta": null,
    "trailing_stop": false
@@ -143,25 +149,25 @@
   {
    "simbolo": "BND",
    "tipo": "ETF",
-   "precio": 71.39,
-   "rsi": 62.88,
-   "rsi_semanal": 54.55,
-   "rsi_mensual": 63.69,
-   "momentum_6m": -0.46,
-   "momentum_12m": 0.13,
-   "ma20": 70.89,
+   "precio": 71.34,
+   "rsi": 62.04,
+   "rsi_semanal": 54.16,
+   "rsi_mensual": 63.5,
+   "momentum_6m": -0.52,
+   "momentum_12m": 0.07,
+   "ma20": 70.88,
    "ma50": 70.62,
    "ma200": 71.17,
-   "volatilidad": 4.73,
-   "vol_ratio": 0.79,
+   "volatilidad": 4.72,
+   "vol_ratio": 0.96,
    "tendencia": "NEUTRAL",
    "max_52": 72.65,
-   "distancia_max": 1.73,
-   "distancia_ma200": 0.31,
-   "surge_semanal": 0.67,
-   "score": -0.22,
+   "distancia_max": 1.8,
+   "distancia_ma200": 0.24,
+   "surge_semanal": 0.61,
+   "score": -0.28,
    "senal": "DCA MENSUAL",
-   "razon": "Mom 6m: -0.46% | Mom 12m: 0.13% | NEUTRAL",
+   "razon": "Mom 6m: -0.52% | Mom 12m: 0.07% | NEUTRAL",
    "circuit_breaker": false,
    "alerta_venta": null,
    "trailing_stop": false
@@ -169,193 +175,1147 @@
   {
    "simbolo": "NVDA",
    "tipo": "ACCION",
-   "precio": 128.02,
-   "rsi": 33.03,
-   "rsi_semanal": 31.31,
+   "precio": 127.53,
+   "rsi": 32.64,
+   "rsi_semanal": 31.22,
    "rsi_mensual": 0,
-   "momentum_3m": -39.22,
-   "momentum_6m": -37.44,
+   "momentum_3m": -39.45,
+   "momentum_6m": -37.68,
    "momentum_12m": 0.0,
-   "ma20": 145.58,
+   "ma20": 145.56,
    "ma50": null,
    "ma200": 199.7,
-   "volatilidad": 108.77,
-   "vol_ratio": 0.55,
+   "volatilidad": 108.67,
+   "vol_ratio": 0.74,
    "tendencia": "BAJISTA",
    "max_52": 238.86,
-   "distancia_max": 46.4,
-   "distancia_ma200": -35.89,
-   "surge_semanal": -7.77,
-   "score": 18.97,
+   "distancia_max": 46.61,
+   "distancia_ma200": -36.14,
+   "surge_semanal": -8.13,
+   "score": 29.36,
    "senal": "TRAILING STOP",
-   "razon": "Caída de 46.4% desde el máximo posterior a la compra",
+   "razon": "Caída de 46.61% desde el máximo posterior a la compra",
    "circuit_breaker": false,
    "alerta_venta": null,
    "trailing_stop": true,
-   "caida_desde_compra": 46.4
+   "caida_desde_compra": 46.61,
+   "niveles_atr": {
+    "atr_stop": 10.0713,
+    "atr_trailing": 9.8586,
+    "atr_pct": 7.9,
+    "stop_sugerido": 107.3874,
+    "objetivo_sugerido": 167.8152,
+    "accion_atr": "SALIR (stop ATR)",
+    "precio_compra": 212.1496,
+    "stop_inicial": 199.6436,
+    "atr_inicial_aproximado": false,
+    "riesgo_r": 12.506,
+    "objetivo_parcial": 237.1616,
+    "r_actual": -6.77,
+    "stop_chandelier": 209.2824,
+    "stop_vigente": 209.2824
+   }
   },
   {
    "simbolo": "IBIT",
    "tipo": "ACCION",
-   "precio": 26.27,
-   "rsi": 23.46,
+   "precio": 26.28,
+   "rsi": 23.47,
    "rsi_semanal": 25.7,
    "rsi_mensual": 0,
-   "momentum_3m": -41.28,
-   "momentum_6m": -27.11,
+   "momentum_3m": -41.26,
+   "momentum_6m": -27.08,
    "momentum_12m": 0.0,
-   "ma20": 32.24,
+   "ma20": 32.25,
    "ma50": null,
    "ma200": 40.34,
    "volatilidad": 60.85,
-   "vol_ratio": 0.5,
+   "vol_ratio": 0.59,
    "tendencia": "BAJISTA",
    "max_52": 55.44,
-   "distancia_max": 52.62,
-   "distancia_ma200": -34.88,
-   "surge_semanal": -4.65,
-   "score": 28.54,
+   "distancia_max": 52.6,
+   "distancia_ma200": -34.85,
+   "surge_semanal": -4.61,
+   "score": 28.53,
    "senal": "PRECAUCION",
-   "razon": "Momentum 3m negativo (-41.28%) — no atrapar cuchillo",
+   "razon": "Momentum 3m negativo (-41.26%) — no atrapar cuchillo",
    "circuit_breaker": false,
    "alerta_venta": null,
    "trailing_stop": false,
-   "caida_desde_compra": 0.0
+   "caida_desde_compra": 0.0,
+   "niveles_atr": {
+    "atr_stop": 1.6988,
+    "atr_trailing": 1.6124,
+    "atr_pct": 6.46,
+    "stop_sugerido": 22.8824,
+    "objetivo_sugerido": 33.0752,
+    "accion_atr": null
+   }
   },
   {
    "simbolo": "CGW",
    "tipo": "ACCION",
-   "precio": 64.79,
-   "rsi": 47.98,
-   "rsi_semanal": 51.12,
+   "precio": 64.52,
+   "rsi": 46.14,
+   "rsi_semanal": 50.23,
    "rsi_mensual": 0,
-   "momentum_3m": 2.48,
-   "momentum_6m": 2.95,
+   "momentum_3m": 2.06,
+   "momentum_6m": 2.53,
    "momentum_12m": 0.0,
-   "ma20": 65.02,
+   "ma20": 65.0,
    "ma50": null,
-   "ma200": 64.45,
-   "volatilidad": 18.9,
-   "vol_ratio": 1.57,
+   "ma200": 64.44,
+   "volatilidad": 18.78,
+   "vol_ratio": 1.78,
    "tendencia": "NEUTRAL",
    "max_52": 68.86,
-   "distancia_max": 5.91,
-   "distancia_ma200": 0.53,
-   "surge_semanal": -2.43,
-   "score": 67.02,
+   "distancia_max": 6.3,
+   "distancia_ma200": 0.12,
+   "surge_semanal": -2.83,
+   "score": 68.86,
    "senal": "COMPRAR",
    "razon": "",
    "circuit_breaker": false,
    "alerta_venta": null,
    "trailing_stop": false,
-   "caida_desde_compra": 2.95
+   "caida_desde_compra": 3.36,
+   "niveles_atr": {
+    "atr_stop": 0.7964,
+    "atr_trailing": 0.7897,
+    "atr_pct": 1.23,
+    "stop_sugerido": 62.9272,
+    "objetivo_sugerido": 67.7056,
+    "accion_atr": "MANTENER",
+    "precio_compra": 64.3522,
+    "stop_inicial": 62.509,
+    "atr_inicial_aproximado": false,
+    "riesgo_r": 1.8432,
+    "objetivo_parcial": 68.0386,
+    "r_actual": 0.09,
+    "stop_chandelier": 64.3909,
+    "stop_vigente": 64.3909
+   }
   },
   {
    "simbolo": "TTWO",
    "tipo": "ACCION",
-   "precio": 231.2,
-   "rsi": 54.54,
-   "rsi_semanal": 53.85,
+   "precio": 231.96,
+   "rsi": 54.96,
+   "rsi_semanal": 54.16,
    "rsi_mensual": 0,
-   "momentum_3m": 3.72,
-   "momentum_6m": 9.19,
+   "momentum_3m": 4.06,
+   "momentum_6m": 9.54,
    "momentum_12m": 0.0,
-   "ma20": 225.74,
+   "ma20": 225.78,
    "ma50": null,
-   "ma200": 220.54,
-   "volatilidad": 57.2,
-   "vol_ratio": 0.26,
+   "ma200": 220.55,
+   "volatilidad": 57.29,
+   "vol_ratio": 0.51,
    "tendencia": "ALCISTA",
    "max_52": 258.41,
-   "distancia_max": 10.53,
-   "distancia_ma200": 4.83,
-   "surge_semanal": -0.51,
-   "score": 37.46,
+   "distancia_max": 10.24,
+   "distancia_ma200": 5.17,
+   "surge_semanal": -0.18,
+   "score": 37.04,
    "senal": "SENAL DEBIL",
-   "razon": "Volumen seco (ratio 0.26)",
+   "razon": "Volumen seco (ratio 0.51)",
    "circuit_breaker": false,
    "alerta_venta": null,
    "trailing_stop": false,
-   "caida_desde_compra": 8.82
+   "caida_desde_compra": 8.52,
+   "niveles_atr": {
+    "atr_stop": 10.8602,
+    "atr_trailing": 10.4082,
+    "atr_pct": 4.68,
+    "stop_sugerido": 210.2396,
+    "objetivo_sugerido": 275.4008,
+    "accion_atr": "MANTENER",
+    "precio_compra": 239.9431,
+    "stop_inicial": 222.7211,
+    "atr_inicial_aproximado": false,
+    "riesgo_r": 17.222,
+    "objetivo_parcial": 274.3871,
+    "r_actual": -0.46,
+    "stop_chandelier": 222.3454,
+    "stop_vigente": 222.7211
+   }
   },
   {
    "simbolo": "BBAI",
    "tipo": "ACCION",
-   "precio": 1.67,
-   "rsi": 38.03,
-   "rsi_semanal": 31.74,
+   "precio": 1.71,
+   "rsi": 39.35,
+   "rsi_semanal": 32.14,
    "rsi_mensual": 0,
-   "momentum_3m": -41.99,
-   "momentum_6m": -58.44,
+   "momentum_3m": -40.63,
+   "momentum_6m": -57.46,
    "momentum_12m": 0.0,
    "ma20": 1.79,
    "ma50": null,
    "ma200": 3.19,
-   "volatilidad": 92.73,
-   "vol_ratio": 0.93,
+   "volatilidad": 92.56,
+   "vol_ratio": 1.3,
    "tendencia": "BAJISTA",
-   "max_52": 6.74,
-   "distancia_max": 75.22,
-   "distancia_ma200": -47.65,
-   "surge_semanal": -11.6,
-   "score": 23.97,
+   "max_52": 6.41,
+   "distancia_max": 73.32,
+   "distancia_ma200": -46.39,
+   "surge_semanal": -9.52,
+   "score": 27.65,
    "senal": "PRECAUCION",
-   "razon": "Momentum 3m negativo (-41.99%) — no atrapar cuchillo",
+   "razon": "Momentum 3m negativo (-40.63%) — no atrapar cuchillo",
    "circuit_breaker": false,
    "alerta_venta": null,
    "trailing_stop": false,
-   "caida_desde_compra": 0.0
+   "caida_desde_compra": 0.0,
+   "niveles_atr": {
+    "atr_stop": 0.1539,
+    "atr_trailing": 0.159,
+    "atr_pct": 9.0,
+    "stop_sugerido": 1.4022,
+    "objetivo_sugerido": 2.3256,
+    "accion_atr": null
+   }
   }
  ],
- "buffett": [],
+ "buffett": [
+  {
+   "simbolo": "AAPL",
+   "precio_actual": 338.65,
+   "valor_intrinseco": 129.22,
+   "margen_seguridad": -162.07,
+   "score_buffett": 100,
+   "margen_bruto": 48.79,
+   "margen_operativo": 33.01,
+   "roe": 117.92,
+   "anos_deuda": 0.61,
+   "senal": "VALOR EXCELENTE / PRECIO ALTO",
+   "razon": "Empresa magnífica, pero cara. Cotiza a 2.62× su valor intrínseco.",
+   "precio_sobre_valor": 2.62,
+   "fcf_normalizado": 114543333333.33
+  },
+  {
+   "simbolo": "MSFT",
+   "precio_actual": 439.91,
+   "valor_intrinseco": 156.5,
+   "margen_seguridad": -181.09,
+   "score_buffett": 100,
+   "margen_bruto": 67.94,
+   "margen_operativo": 46.78,
+   "roe": 30.23,
+   "anos_deuda": 0.42,
+   "senal": "VALOR EXCELENTE / PRECIO ALTO",
+   "razon": "Empresa magnífica, pero cara. Cotiza a 2.81× su valor intrínseco.",
+   "precio_sobre_valor": 2.81,
+   "fcf_normalizado": 70889666666.67
+  },
+  {
+   "simbolo": "GOOGL",
+   "precio_actual": 268.85,
+   "valor_intrinseco": 200.04,
+   "margen_seguridad": -34.4,
+   "score_buffett": 100,
+   "margen_bruto": 59.65,
+   "margen_operativo": 32.03,
+   "roe": 31.83,
+   "anos_deuda": 0.45,
+   "senal": "VALOR EXCELENTE / PRECIO ALTO",
+   "razon": "Empresa magnífica, pero cara. Cotiza a 1.34× su valor intrínseco.",
+   "precio_sobre_valor": 1.34,
+   "fcf_normalizado": 71841666666.67
+  },
+  {
+   "simbolo": "AMZN",
+   "precio_actual": 252.39,
+   "valor_intrinseco": 36.79,
+   "margen_seguridad": -586.03,
+   "score_buffett": 45,
+   "margen_bruto": 50.29,
+   "margen_operativo": 11.16,
+   "roe": 18.89,
+   "anos_deuda": 1.97,
+   "senal": "DESCARTADO",
+   "razon": "No cumple criterios de negocio Buffett (Score: 45/100).",
+   "precio_sobre_valor": 6.86,
+   "fcf_normalizado": 24263333333.33
+  },
+  {
+   "simbolo": "KO",
+   "precio_actual": 94.18,
+   "valor_intrinseco": 25.13,
+   "margen_seguridad": -274.77,
+   "score_buffett": 100,
+   "margen_bruto": 61.63,
+   "margen_operativo": 31.1,
+   "roe": 40.74,
+   "anos_deuda": 3.47,
+   "senal": "VALOR EXCELENTE / PRECIO ALTO",
+   "razon": "Empresa magnífica, pero cara. Cotiza a 3.75× su valor intrínseco.",
+   "precio_sobre_valor": 3.75,
+   "fcf_normalizado": 6594666666.67
+  },
+  {
+   "simbolo": "COST",
+   "precio_actual": 1048.88,
+   "valor_intrinseco": 293.66,
+   "margen_seguridad": -257.17,
+   "score_buffett": 50,
+   "margen_bruto": 12.82,
+   "margen_operativo": 3.85,
+   "roe": 25.77,
+   "anos_deuda": 0.93,
+   "senal": "DESCARTADO",
+   "razon": "No cumple criterios de negocio Buffett (Score: 50/100).",
+   "precio_sobre_valor": 3.57,
+   "fcf_normalizado": 7949333333.33
+  },
+  {
+   "simbolo": "V",
+   "precio_actual": 429.4,
+   "valor_intrinseco": 197.69,
+   "margen_seguridad": -117.21,
+   "score_buffett": 100,
+   "margen_bruto": 63.04,
+   "margen_operativo": 51.03,
+   "roe": 65.09,
+   "anos_deuda": 0.94,
+   "senal": "VALOR EXCELENTE / PRECIO ALTO",
+   "razon": "Empresa magnífica, pero cara. Cotiza a 2.17× su valor intrínseco.",
+   "precio_sobre_valor": 2.17,
+   "fcf_normalizado": 20775666666.67
+  }
+ ],
  "backtest": {
-  "sharpe": 0.4560054603401243,
-  "max_drawdown": -0.6332817731120103,
-  "win_rate": 0.592617540411658,
-  "profit_factor": 1.274343527647982,
-  "total_return": 0.461364626300771,
-  "benchmark_return": 0.6729840940750302,
-  "reglas": "Entrada: RSI14 ≤ 60, precio > MA200, momentum 3m ≥ -10%, volumen ≥ 0.6x media 20d. Salida: RSI14 ≥ 72 o trailing stop 15.0%. Ejecución al día siguiente.",
+  "sharpe": 0.5323314992008263,
+  "max_drawdown": -0.7227741931288226,
+  "win_rate": 0.5740445665445665,
+  "profit_factor": 1.7092720352762019,
+  "total_return": 0.5908208771621392,
+  "benchmark_return": 0.6706233967523264,
+  "reglas": "Entrada: RSI14 (Wilder) ≤ 60, precio > MA200, momentum 3m ≥ -10%, volumen ≥ 0.6x media 20d. Salida: RSI14 ≥ 72 o trailing stop 15.0%. Ejecución al día siguiente.",
   "detailed": {
    "NVDA": {
-    "sharpe": 0.8287946828111908,
-    "max_drawdown": -0.332663026985183,
-    "win_rate": 0.6470588235294118,
-    "profit_factor": 1.3466682064038753,
-    "total_return": 1.3783373121920628,
-    "operaciones": 34
+    "sharpe": 0.7726879952889525,
+    "max_drawdown": -0.3083534917810741,
+    "win_rate": 0.6190476190476191,
+    "profit_factor": 1.4705733275331772,
+    "total_return": 1.1882335479876462,
+    "operaciones": 21
    },
    "IBIT": {
-    "sharpe": 0.1924854082632044,
-    "max_drawdown": -0.25191366786242053,
-    "win_rate": 0.5384615384615384,
-    "profit_factor": 1.0440514695310779,
-    "total_return": 0.02611181534275508,
-    "operaciones": 13
+    "sharpe": 0.33346182818470455,
+    "max_drawdown": -0.3208274637546098,
+    "win_rate": 0.4444444444444444,
+    "profit_factor": 1.155726981787265,
+    "total_return": 0.1185563797236019,
+    "operaciones": 9
    },
    "CGW": {
-    "sharpe": 0.3781642883568441,
-    "max_drawdown": -0.1757567001718563,
-    "win_rate": 0.7037037037037037,
-    "profit_factor": 1.5227996494646157,
-    "total_return": 0.15529268050815798,
-    "operaciones": 27
+    "sharpe": 0.4592791962215175,
+    "max_drawdown": -0.17060021474598563,
+    "win_rate": 0.6,
+    "profit_factor": 2.9728436076220164,
+    "total_return": 0.2212842003791223,
+    "operaciones": 5
    },
    "TTWO": {
-    "sharpe": 0.37857950727447914,
-    "max_drawdown": -0.2985744263219091,
-    "win_rate": 0.6363636363636364,
-    "profit_factor": 1.2683801213104844,
-    "total_return": 0.23754062359041334,
-    "operaciones": 22
+    "sharpe": 0.45500312567946566,
+    "max_drawdown": -0.3002066051719612,
+    "win_rate": 0.7692307692307693,
+    "profit_factor": 1.5605942603209935,
+    "total_return": 0.3325828501352683,
+    "operaciones": 13
    },
    "BBAI": {
-    "sharpe": 0.502003414994903,
-    "max_drawdown": -0.6332817731120103,
+    "sharpe": 0.6412253506294918,
+    "max_drawdown": -0.7227741931288226,
     "win_rate": 0.4375,
-    "profit_factor": 1.189818191529857,
-    "total_return": 0.5095406998704656,
+    "profit_factor": 1.3866219991175577,
+    "total_return": 1.093447407585057,
     "operaciones": 32
+   }
+  },
+  "comparacion": {
+   "actual": {
+    "total_return": 0.5945433943025298,
+    "sharpe": 0.43281187665440524,
+    "max_drawdown": -0.34377809765226575,
+    "win_rate": 0.5346010714431767,
+    "profit_factor": 1.4152335199382453,
+    "operaciones": 17.6,
+    "exposicion": 0.4638206790844806
+   },
+   "atr": {
+    "total_return": 0.4787828399559141,
+    "sharpe": 0.32009261335446704,
+    "max_drawdown": -0.38870962954004357,
+    "win_rate": 0.5143409781707653,
+    "profit_factor": 1.1312935442337744,
+    "operaciones": 35.6,
+    "exposicion": 0.46782648396862747
+   },
+   "buy_hold": {
+    "total_return": 2.163934842027271,
+    "sharpe": 0.6070863865960774,
+    "max_drawdown": -0.4777879396849646,
+    "win_rate": 0.8,
+    "profit_factor": 8.0,
+    "operaciones": 1.0,
+    "exposicion": 0.8188500024458782
+   },
+   "e1_retroceso": {
+    "total_return": 0.22859288190899713,
+    "sharpe": 0.22898964941883304,
+    "max_drawdown": -0.29044395814372476,
+    "win_rate": 0.4280701754385965,
+    "profit_factor": 1.267838506629582,
+    "operaciones": 8.0,
+    "exposicion": 0.322902876896235
+   },
+   "e2_fuerza": {
+    "total_return": 0.6377500248499665,
+    "sharpe": 0.3969718045384072,
+    "max_drawdown": -0.348274158862107,
+    "win_rate": 0.5157261469180974,
+    "profit_factor": 1.4817578796456972,
+    "operaciones": 15.6,
+    "exposicion": 0.4150363892316138
+   },
+   "e3_retroceso_fuerza": {
+    "total_return": 0.17414633825083825,
+    "sharpe": 0.15749183904154376,
+    "max_drawdown": -0.2589588188686087,
+    "win_rate": 0.3872549019607844,
+    "profit_factor": 1.8723727879831003,
+    "operaciones": 6.2,
+    "exposicion": 0.254589391411163
+   },
+   "s1_tendencia": {
+    "total_return": 1.3192187470894414,
+    "sharpe": 0.476112815711314,
+    "max_drawdown": -0.33921150968835423,
+    "win_rate": 0.4265018315018315,
+    "profit_factor": 1.716676632029651,
+    "operaciones": 16.8,
+    "exposicion": 0.48340553203285097
+   },
+   "fuera_de_muestra": {
+    "actual": {
+     "total_return": -0.07995616298909276,
+     "sharpe": -0.33075527526645687,
+     "max_drawdown": -0.18618623045233057,
+     "win_rate": 0.4333333333333333,
+     "profit_factor": 0.7985439300378181,
+     "operaciones": 3.0,
+     "exposicion": 0.45770750988142295
+    },
+    "atr": {
+     "total_return": -0.15930822601610578,
+     "sharpe": -0.9107814751028247,
+     "max_drawdown": -0.21212151506825325,
+     "win_rate": 0.2833333333333333,
+     "profit_factor": 0.26019200935209297,
+     "operaciones": 7.2,
+     "exposicion": 0.392094861660079
+    },
+    "buy_hold": {
+     "total_return": -0.314364817799569,
+     "sharpe": -0.5580579821601905,
+     "max_drawdown": -0.42932644925860985,
+     "win_rate": 0.8,
+     "profit_factor": 8.0,
+     "operaciones": 1.0,
+     "exposicion": 1.0
+    },
+    "e1_retroceso": {
+     "total_return": -0.10433469062749703,
+     "sharpe": -0.7625419944435687,
+     "max_drawdown": -0.17918866836229547,
+     "win_rate": 0.2,
+     "profit_factor": 0.32486850327084177,
+     "operaciones": 2.2,
+     "exposicion": 0.3865612648221344
+    },
+    "e2_fuerza": {
+     "total_return": -0.13972874910576727,
+     "sharpe": -0.6759606705896122,
+     "max_drawdown": -0.20438208936949964,
+     "win_rate": 0.2333333333333333,
+     "profit_factor": 2.1416579541446485,
+     "operaciones": 2.4,
+     "exposicion": 0.39920948616600793
+    },
+    "e3_retroceso_fuerza": {
+     "total_return": -0.12410324936187736,
+     "sharpe": -0.669255059668614,
+     "max_drawdown": -0.16140453990579348,
+     "win_rate": 0.1,
+     "profit_factor": 0.24209650097893126,
+     "operaciones": 1.6,
+     "exposicion": 0.33992094861660077
+    },
+    "s1_tendencia": {
+     "total_return": -0.14649932285176465,
+     "sharpe": -0.8040377589923061,
+     "max_drawdown": -0.23021425280356073,
+     "win_rate": 0.2733333333333333,
+     "profit_factor": 0.8574279391056269,
+     "operaciones": 3.2,
+     "exposicion": 0.4150197628458498
+    }
+   },
+   "detalle": {
+    "NVDA": {
+     "actual": {
+      "total_return": 1.607946490098929,
+      "sharpe": 0.7599861451648574,
+      "max_drawdown": -0.2898438107316208,
+      "win_rate": 0.5909090909090909,
+      "profit_factor": 1.650016932495546,
+      "operaciones": 22,
+      "exposicion": 0.5354581673306773
+     },
+     "atr": {
+      "total_return": 2.613109608719145,
+      "sharpe": 0.9851039738057071,
+      "max_drawdown": -0.32308966325647226,
+      "win_rate": 0.6170212765957447,
+      "profit_factor": 1.613031809076502,
+      "operaciones": 47,
+      "exposicion": 0.5824701195219123
+     },
+     "buy_hold": {
+      "total_return": 9.035307766012158,
+      "sharpe": 1.204757833422143,
+      "max_drawdown": -0.47529678709610323,
+      "win_rate": 1.0,
+      "profit_factor": 10.0,
+      "operaciones": 1,
+      "exposicion": 0.8414342629482072
+     },
+     "e1_retroceso": {
+      "total_return": 0.707567824184931,
+      "sharpe": 0.5082467960948381,
+      "max_drawdown": -0.3623890493842923,
+      "win_rate": 0.47368421052631576,
+      "profit_factor": 1.4075470608994745,
+      "operaciones": 19,
+      "exposicion": 0.47649402390438245
+     },
+     "e2_fuerza": {
+      "total_return": 0.6458396233034265,
+      "sharpe": 0.4757527369222512,
+      "max_drawdown": -0.40280539035551577,
+      "win_rate": 0.47368421052631576,
+      "profit_factor": 1.3301131613755706,
+      "operaciones": 19,
+      "exposicion": 0.5075697211155379
+     },
+     "e3_retroceso_fuerza": {
+      "total_return": 0.1944830491682965,
+      "sharpe": 0.26897078648890993,
+      "max_drawdown": -0.4647381249572188,
+      "win_rate": 0.35294117647058826,
+      "profit_factor": 1.1179853144711756,
+      "operaciones": 17,
+      "exposicion": 0.45657370517928286
+     },
+     "s1_tendencia": {
+      "total_return": 4.432764805156873,
+      "sharpe": 1.0936418147603206,
+      "max_drawdown": -0.289843810731621,
+      "win_rate": 0.6,
+      "profit_factor": 2.906246429428613,
+      "operaciones": 15,
+      "exposicion": 0.6446215139442231
+     }
+    },
+    "IBIT": {
+     "actual": {
+      "total_return": 0.19025594570657245,
+      "sharpe": 0.3599474971491682,
+      "max_drawdown": -0.2884672389705354,
+      "win_rate": 0.4444444444444444,
+      "profit_factor": 1.270558948430091,
+      "operaciones": 9,
+      "exposicion": 0.33424283765347884
+     },
+     "atr": {
+      "total_return": -0.09944633110193035,
+      "sharpe": -0.028930737148775195,
+      "max_drawdown": -0.35835085412663537,
+      "win_rate": 0.4090909090909091,
+      "profit_factor": 0.8753629193879493,
+      "operaciones": 22,
+      "exposicion": 0.3383356070941337
+     },
+     "buy_hold": {
+      "total_return": -0.3106740351361461,
+      "sharpe": -0.12384486259034977,
+      "max_drawdown": -0.63191779564278,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 1,
+      "exposicion": 0.7285129604365621
+     },
+     "e1_retroceso": {
+      "total_return": -0.07083082366164584,
+      "sharpe": -0.0179947509362467,
+      "max_drawdown": -0.3559117584885506,
+      "win_rate": 0.3333333333333333,
+      "profit_factor": 0.856411403306665,
+      "operaciones": 6,
+      "exposicion": 0.22646657571623466
+     },
+     "e2_fuerza": {
+      "total_return": 0.10217175401265077,
+      "sharpe": 0.25807154227703366,
+      "max_drawdown": -0.34610646888605245,
+      "win_rate": 0.375,
+      "profit_factor": 1.1470409671986246,
+      "operaciones": 8,
+      "exposicion": 0.32060027285129605
+     },
+     "e3_retroceso_fuerza": {
+      "total_return": -0.1722139377913866,
+      "sharpe": -0.3026382951610356,
+      "max_drawdown": -0.2608126425910994,
+      "win_rate": 0.25,
+      "profit_factor": 0.3770065865642578,
+      "operaciones": 4,
+      "exposicion": 0.19645293315143247
+     },
+     "s1_tendencia": {
+      "total_return": 0.008856039568984064,
+      "sharpe": 0.15109318150100196,
+      "max_drawdown": -0.3771335194516703,
+      "win_rate": 0.2857142857142857,
+      "profit_factor": 1.015351091655766,
+      "operaciones": 7,
+      "exposicion": 0.40109140518417463
+     }
+    },
+    "CGW": {
+     "actual": {
+      "total_return": 0.07498740668757464,
+      "sharpe": 0.18037040538484353,
+      "max_drawdown": -0.16897922967174972,
+      "win_rate": 0.5,
+      "profit_factor": 1.3298907215189215,
+      "operaciones": 6,
+      "exposicion": 0.7203187250996016
+     },
+     "atr": {
+      "total_return": 0.06626881035116727,
+      "sharpe": 0.18378397997529636,
+      "max_drawdown": -0.16854542245010085,
+      "win_rate": 0.6170212765957447,
+      "profit_factor": 1.1314533712939645,
+      "operaciones": 47,
+      "exposicion": 0.5816733067729084
+     },
+     "buy_hold": {
+      "total_return": 0.6371038483256433,
+      "sharpe": 0.755590810357917,
+      "max_drawdown": -0.16239645164927774,
+      "win_rate": 1.0,
+      "profit_factor": 10.0,
+      "operaciones": 1,
+      "exposicion": 0.8414342629482072
+     },
+     "e1_retroceso": {
+      "total_return": -0.04989037049225298,
+      "sharpe": -0.04790405342267076,
+      "max_drawdown": -0.19428875001383938,
+      "win_rate": 0.25,
+      "profit_factor": 0.7220973419682786,
+      "operaciones": 4,
+      "exposicion": 0.501195219123506
+     },
+     "e2_fuerza": {
+      "total_return": 0.04017525265312516,
+      "sharpe": 0.1263316862539022,
+      "max_drawdown": -0.2067879431539229,
+      "win_rate": 0.5,
+      "profit_factor": 1.2164204585773335,
+      "operaciones": 6,
+      "exposicion": 0.6549800796812749
+     },
+     "e3_retroceso_fuerza": {
+      "total_return": -0.0877200439009489,
+      "sharpe": -0.21325843665858626,
+      "max_drawdown": -0.1942887500138395,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 2,
+      "exposicion": 0.26055776892430277
+     },
+     "s1_tendencia": {
+      "total_return": 0.03347811484169805,
+      "sharpe": 0.1153151491402124,
+      "max_drawdown": -0.17931174339988776,
+      "win_rate": 0.3333333333333333,
+      "profit_factor": 1.1947180579254804,
+      "operaciones": 9,
+      "exposicion": 0.6063745019920319
+     }
+    },
+    "TTWO": {
+     "actual": {
+      "total_return": 0.35830800083118364,
+      "sharpe": 0.3970927400807181,
+      "max_drawdown": -0.29870562250732047,
+      "win_rate": 0.7692307692307693,
+      "profit_factor": 1.6127140261870954,
+      "operaciones": 13,
+      "exposicion": 0.5179282868525896
+     },
+     "atr": {
+      "total_return": 0.17491836601767452,
+      "sharpe": 0.26575261573355025,
+      "max_drawdown": -0.26321634094526125,
+      "win_rate": 0.5,
+      "profit_factor": 1.2054220200271002,
+      "operaciones": 34,
+      "exposicion": 0.5227091633466135
+     },
+     "buy_hold": {
+      "total_return": 1.0252663456158415,
+      "sharpe": 0.6343797918410161,
+      "max_drawdown": -0.27679287711442346,
+      "win_rate": 1.0,
+      "profit_factor": 10.0,
+      "operaciones": 1,
+      "exposicion": 0.8414342629482072
+     },
+     "e1_retroceso": {
+      "total_return": 0.31785796499557395,
+      "sharpe": 0.3953372028393367,
+      "max_drawdown": -0.25192143194463057,
+      "win_rate": 0.75,
+      "profit_factor": 1.8371555269336532,
+      "operaciones": 8,
+      "exposicion": 0.39282868525896414
+     },
+     "e2_fuerza": {
+      "total_return": 0.460908585394709,
+      "sharpe": 0.48895866654266895,
+      "max_drawdown": -0.24704521819020198,
+      "win_rate": 0.8181818181818182,
+      "profit_factor": 2.2847441085584688,
+      "operaciones": 11,
+      "exposicion": 0.4063745019920319
+     },
+     "e3_retroceso_fuerza": {
+      "total_return": 0.47502947730539535,
+      "sharpe": 0.5524171181193857,
+      "max_drawdown": -0.21546196835219333,
+      "win_rate": 0.8333333333333334,
+      "profit_factor": 4.936289196919954,
+      "operaciones": 6,
+      "exposicion": 0.3434262948207171
+     },
+     "s1_tendencia": {
+      "total_return": 0.37675719999711044,
+      "sharpe": 0.40850649319522336,
+      "max_drawdown": -0.26416356058438895,
+      "win_rate": 0.5384615384615384,
+      "profit_factor": 2.1360540491742355,
+      "operaciones": 13,
+      "exposicion": 0.5450199203187251
+     }
+    },
+    "BBAI": {
+     "actual": {
+      "total_return": 0.7412191281883893,
+      "sharpe": 0.4666625954924388,
+      "max_drawdown": -0.6728945863801024,
+      "win_rate": 0.3684210526315789,
+      "profit_factor": 1.2129869710595726,
+      "operaciones": 38,
+      "exposicion": 0.21115537848605578
+     },
+     "atr": {
+      "total_return": -0.3609362542064869,
+      "sharpe": 0.19475323440655687,
+      "max_drawdown": -0.8303458669217483,
+      "win_rate": 0.42857142857142855,
+      "profit_factor": 0.8311976013833571,
+      "operaciones": 28,
+      "exposicion": 0.3139442231075697
+     },
+     "buy_hold": {
+      "total_return": 0.43267028531885665,
+      "sharpe": 0.5645483599496606,
+      "max_drawdown": -0.8425357869222384,
+      "win_rate": 1.0,
+      "profit_factor": 10.0,
+      "operaciones": 1,
+      "exposicion": 0.8414342629482072
+     },
+     "e1_retroceso": {
+      "total_return": 0.2382598145183794,
+      "sharpe": 0.30726305251890784,
+      "max_drawdown": -0.287708800887311,
+      "win_rate": 0.3333333333333333,
+      "profit_factor": 1.5159812000398385,
+      "operaciones": 3,
+      "exposicion": 0.01752988047808765
+     },
+     "e2_fuerza": {
+      "total_return": 1.9396549088859212,
+      "sharpe": 0.6357443906961799,
+      "max_drawdown": -0.5386257737248419,
+      "win_rate": 0.4117647058823529,
+      "profit_factor": 1.4304707025184882,
+      "operaciones": 34,
+      "exposicion": 0.1856573705179283
+     },
+     "e3_retroceso_fuerza": {
+      "total_return": 0.4611531464728349,
+      "sharpe": 0.481968022419045,
+      "max_drawdown": -0.1594926084286924,
+      "win_rate": 0.5,
+      "profit_factor": 2.9305828419601148,
+      "operaciones": 2,
+      "exposicion": 0.01593625498007968
+     },
+     "s1_tendencia": {
+      "total_return": 1.7442375758825412,
+      "sharpe": 0.6120074399598112,
+      "max_drawdown": -0.5856049142742032,
+      "win_rate": 0.375,
+      "profit_factor": 1.3310135319641607,
+      "operaciones": 40,
+      "exposicion": 0.2199203187250996
+     }
+    }
+   },
+   "detalle_ultimo_anio": {
+    "NVDA": {
+     "actual": {
+      "total_return": -0.05873586035271572,
+      "sharpe": 0.010409120254945791,
+      "max_drawdown": -0.264263724475468,
+      "win_rate": 0.5,
+      "profit_factor": 0.743129983964579,
+      "operaciones": 6,
+      "exposicion": 0.8379446640316206
+     },
+     "atr": {
+      "total_return": -0.15446762100370282,
+      "sharpe": -0.35275415070319843,
+      "max_drawdown": -0.214012603529251,
+      "win_rate": 0.5,
+      "profit_factor": 0.6555963134331033,
+      "operaciones": 16,
+      "exposicion": 0.8102766798418972
+     },
+     "buy_hold": {
+      "total_return": -0.304382002655016,
+      "sharpe": -0.42593122977635195,
+      "max_drawdown": -0.47529678709610323,
+      "win_rate": 1.0,
+      "profit_factor": 10.0,
+      "operaciones": 1,
+      "exposicion": 1.0
+     },
+     "e1_retroceso": {
+      "total_return": -0.034003758341978774,
+      "sharpe": 0.08004097999077235,
+      "max_drawdown": -0.264263724475468,
+      "win_rate": 0.5,
+      "profit_factor": 0.8523608302542856,
+      "operaciones": 6,
+      "exposicion": 0.8023715415019763
+     },
+     "e2_fuerza": {
+      "total_return": -0.32389939790073796,
+      "sharpe": -1.0133349213866991,
+      "max_drawdown": -0.3646258638360418,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 4,
+      "exposicion": 0.7193675889328063
+     },
+     "e3_retroceso_fuerza": {
+      "total_return": -0.32426336460658023,
+      "sharpe": -1.0294596998579009,
+      "max_drawdown": -0.36496790617500563,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 4,
+      "exposicion": 0.7035573122529645
+     },
+     "s1_tendencia": {
+      "total_return": -0.07414512522043559,
+      "sharpe": -0.029366073765266527,
+      "max_drawdown": -0.264263724475468,
+      "win_rate": 0.5,
+      "profit_factor": 0.5852280942264855,
+      "operaciones": 4,
+      "exposicion": 0.857707509881423
+     }
+    },
+    "IBIT": {
+     "actual": {
+      "total_return": -0.04634901634003119,
+      "sharpe": -0.25271689866805874,
+      "max_drawdown": -0.15127499999999994,
+      "win_rate": 0.5,
+      "profit_factor": 0.6553893096144877,
+      "operaciones": 2,
+      "exposicion": 0.1225296442687747
+     },
+     "atr": {
+      "total_return": -0.14811928226326931,
+      "sharpe": -0.9673938331196317,
+      "max_drawdown": -0.22117290826887692,
+      "win_rate": 0.25,
+      "profit_factor": 0.05930864188631054,
+      "operaciones": 4,
+      "exposicion": 0.16205533596837945
+     },
+     "buy_hold": {
+      "total_return": -0.5000842094394459,
+      "sharpe": -1.2508440399166336,
+      "max_drawdown": -0.5266850408438903,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 1,
+      "exposicion": 1.0
+     },
+     "e1_retroceso": {
+      "total_return": -0.12906140692344337,
+      "sharpe": -1.2284576577906863,
+      "max_drawdown": -0.15127499999999983,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 1,
+      "exposicion": 0.09486166007905138
+     },
+     "e2_fuerza": {
+      "total_return": -0.12360154962719438,
+      "sharpe": -1.16791848834796,
+      "max_drawdown": -0.15127500000000005,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 1,
+      "exposicion": 0.09881422924901186
+     },
+     "e3_retroceso_fuerza": {
+      "total_return": -0.12906140692344337,
+      "sharpe": -1.228457657790685,
+      "max_drawdown": -0.15127500000000005,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 1,
+      "exposicion": 0.09486166007905138
+     },
+     "s1_tendencia": {
+      "total_return": -0.2132789434980802,
+      "sharpe": -1.336211572524184,
+      "max_drawdown": -0.2807447572391415,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 2,
+      "exposicion": 0.17786561264822134
+     }
+    },
+    "CGW": {
+     "actual": {
+      "total_return": 0.05902535611204529,
+      "sharpe": 0.46796055503841655,
+      "max_drawdown": -0.08864138888287876,
+      "win_rate": 0.5,
+      "profit_factor": 1.9542283826981937,
+      "operaciones": 2,
+      "exposicion": 0.9525691699604744
+     },
+     "atr": {
+      "total_return": -0.10842554678802974,
+      "sharpe": -1.0854607882528737,
+      "max_drawdown": -0.16854542245010085,
+      "win_rate": 0.3333333333333333,
+      "profit_factor": 0.3702588812964025,
+      "operaciones": 9,
+      "exposicion": 0.6245059288537549
+     },
+     "buy_hold": {
+      "total_return": 0.032895319544686386,
+      "sharpe": 0.29346122789512397,
+      "max_drawdown": -0.10862619047249722,
+      "win_rate": 1.0,
+      "profit_factor": 10.0,
+      "operaciones": 1,
+      "exposicion": 1.0
+     },
+     "e1_retroceso": {
+      "total_return": -0.0036132436361637765,
+      "sharpe": 0.0394865259890136,
+      "max_drawdown": -0.08864138888287887,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 1,
+      "exposicion": 0.758893280632411
+     },
+     "e2_fuerza": {
+      "total_return": 0.09248899888982742,
+      "sharpe": 0.7253955641981951,
+      "max_drawdown": -0.08864138888287876,
+      "win_rate": 0.5,
+      "profit_factor": 10.0,
+      "operaciones": 2,
+      "exposicion": 0.8695652173913043
+     },
+     "e3_retroceso_fuerza": {
+      "total_return": -0.0036132436361637765,
+      "sharpe": 0.033950060192792994,
+      "max_drawdown": -0.08864138888287876,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 1,
+      "exposicion": 0.6956521739130435
+     },
+     "s1_tendencia": {
+      "total_return": -0.09135125117554532,
+      "sharpe": -0.7751819957144916,
+      "max_drawdown": -0.17931174339988776,
+      "win_rate": 0.2,
+      "profit_factor": 0.974262892654925,
+      "operaciones": 5,
+      "exposicion": 0.6640316205533597
+     }
+    },
+    "TTWO": {
+     "actual": {
+      "total_return": -0.1866769897923617,
+      "sharpe": -0.9572980771093729,
+      "max_drawdown": -0.24364086753227654,
+      "win_rate": 0.6666666666666666,
+      "profit_factor": 0.6399719739118298,
+      "operaciones": 3,
+      "exposicion": 0.3241106719367589
+     },
+     "atr": {
+      "total_return": -0.20772675607275726,
+      "sharpe": -1.1546047871617733,
+      "max_drawdown": -0.26321634094526125,
+      "win_rate": 0.3333333333333333,
+      "profit_factor": 0.21579621014464836,
+      "operaciones": 6,
+      "exposicion": 0.308300395256917
+     },
+     "buy_hold": {
+      "total_return": -0.05856408957991943,
+      "sharpe": 0.026983471386352206,
+      "max_drawdown": -0.2645108768641594,
+      "win_rate": 1.0,
+      "profit_factor": 10.0,
+      "operaciones": 1,
+      "exposicion": 1.0
+     },
+     "e1_retroceso": {
+      "total_return": -0.20244886350699254,
+      "sharpe": -1.2741929432659507,
+      "max_drawdown": -0.23921704772422403,
+      "win_rate": 0.5,
+      "profit_factor": 0.7719816860999233,
+      "operaciones": 2,
+      "exposicion": 0.26877470355731226
+     },
+     "e2_fuerza": {
+      "total_return": -0.17658749231833082,
+      "sharpe": -1.001814431563381,
+      "max_drawdown": -0.2342580227575478,
+      "win_rate": 0.6666666666666666,
+      "profit_factor": 0.7082897707232424,
+      "operaciones": 3,
+      "exposicion": 0.25691699604743085
+     },
+     "e3_retroceso_fuerza": {
+      "total_return": -0.1635782316431994,
+      "sharpe": -1.1223080008872768,
+      "max_drawdown": -0.202138404471083,
+      "win_rate": 0.5,
+      "profit_factor": 1.2104825048946564,
+      "operaciones": 2,
+      "exposicion": 0.20553359683794467
+     },
+     "s1_tendencia": {
+      "total_return": -0.18667698979236158,
+      "sharpe": -0.957298077109372,
+      "max_drawdown": -0.24364086753227654,
+      "win_rate": 0.6666666666666666,
+      "profit_factor": 2.727648708646724,
+      "operaciones": 3,
+      "exposicion": 0.3241106719367589
+     }
+    },
+    "BBAI": {
+     "actual": {
+      "total_return": -0.1670443045724005,
+      "sharpe": -0.9221310758482151,
+      "max_drawdown": -0.1831101713710297,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 2,
+      "exposicion": 0.05138339920948617
+     },
+     "atr": {
+      "total_return": -0.17780192395276984,
+      "sharpe": -0.9936938162766468,
+      "max_drawdown": -0.19366030014777613,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 1,
+      "exposicion": 0.05533596837944664
+     },
+     "buy_hold": {
+      "total_return": -0.7416891068681501,
+      "sharpe": -1.4339593403894428,
+      "max_drawdown": -0.771513351016399,
+      "win_rate": 1.0,
+      "profit_factor": 10.0,
+      "operaciones": 1,
+      "exposicion": 1.0
+     },
+     "e1_retroceso": {
+      "total_return": -0.1525461807289067,
+      "sharpe": -1.4295868771409928,
+      "max_drawdown": -0.1525461807289067,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 1,
+      "exposicion": 0.007905138339920948
+     },
+     "e2_fuerza": {
+      "total_return": -0.1670443045724006,
+      "sharpe": -0.9221310758482153,
+      "max_drawdown": -0.1831101713710298,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 2,
+      "exposicion": 0.05138339920948617
+     },
+     "e3_retroceso_fuerza": {
+      "total_return": 0.0,
+      "sharpe": 0.0,
+      "max_drawdown": 0.0,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 0,
+      "exposicion": 0.0
+     },
+     "s1_tendencia": {
+      "total_return": -0.1670443045724006,
+      "sharpe": -0.9221310758482161,
+      "max_drawdown": -0.1831101713710297,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "operaciones": 2,
+      "exposicion": 0.05138339920948617
+     }
+    }
    }
   }
  },
@@ -363,11 +1323,11 @@
   "origen": "recomendaciones",
   "desde": "2026-04-19",
   "invertido_usd": 1969.12,
-  "valor_estrategia_usd": 1229.42,
-  "valor_solo_vt_usd": 1862.46,
-  "rend_estrategia_pct": -37.56,
-  "rend_solo_vt_pct": -5.42,
-  "diferencia_pp": -32.15
+  "valor_estrategia_usd": 1227.1,
+  "valor_solo_vt_usd": 1859.41,
+  "rend_estrategia_pct": -37.68,
+  "rend_solo_vt_pct": -5.57,
+  "diferencia_pp": -32.11
  },
  "posiciones": {
   "VT": {
@@ -410,7 +1370,7 @@
   {
    "simbolo": "NVDA",
    "tipo": "TRAILING STOP",
-   "detalle": "Caída 46.4% desde el máximo posterior a la compra"
+   "detalle": "Caída 46.61% desde el máximo posterior a la compra"
   }
  ]
 }
