@@ -1,23 +1,23 @@
 {
  "version_esquema": 1,
- "generado_en": "2026-12-26T01:26:16Z",
+ "generado_en": "2026-12-29T03:48:59Z",
  "posiciones_revisadas": [
   {
    "simbolo": "CGW",
-   "precio": 61.21,
-   "caida_desde_compra": 2.14,
+   "precio": 61.03,
+   "caida_desde_compra": 2.43,
    "senal": "COMPRAR"
   },
   {
    "simbolo": "NVDA",
-   "precio": 141.83,
-   "caida_desde_compra": 40.62,
+   "precio": 141.85,
+   "caida_desde_compra": 40.61,
    "senal": "TRAILING STOP"
   },
   {
    "simbolo": "TTWO",
-   "precio": 211.25,
-   "caida_desde_compra": 16.69,
+   "precio": 210.2,
+   "caida_desde_compra": 17.1,
    "senal": "TRAILING STOP"
   }
  ],
@@ -25,12 +25,12 @@
   {
    "simbolo": "NVDA",
    "tipo": "TRAILING STOP",
-   "detalle": "Caída 40.62% desde el máximo posterior a la compra"
+   "detalle": "Caída 40.61% desde el máximo posterior a la compra"
   },
   {
    "simbolo": "TTWO",
    "tipo": "TRAILING STOP",
-   "detalle": "Caída 16.69% desde el máximo posterior a la compra"
+   "detalle": "Caída 17.1% desde el máximo posterior a la compra"
   }
  ]
 }
